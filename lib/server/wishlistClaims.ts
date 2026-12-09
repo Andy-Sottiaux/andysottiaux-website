@@ -10,9 +10,13 @@ import { del, list, put } from '@vercel/blob'
 // never served from a CDN cache, and no read-modify-write of a shared file is
 // needed. The token hash lets the browser that made a mark undo it later.
 //
-// Without a Blob token (local dev and the Playwright run) marks live in
-// memory. On Vercel a missing token is reported instead, because memory would
-// silently lose marks between serverless instances.
+// The store is connected to the Vercel project, which sets BLOB_STORE_ID and
+// lets the SDK sign in with the deployment's OIDC token. A read-write token
+// in BLOB_READ_WRITE_TOKEN works too.
+//
+// Without either (local dev and the Playwright run) marks live in memory. On
+// Vercel a missing store is reported instead, because memory would silently
+// lose marks between serverless instances.
 
 type Claim = { itemId: string; tokenHash: string }
 
@@ -26,7 +30,7 @@ const memory = new Map<string, Set<string>>()
 let blobAccess: 'private' | 'public' = process.env.WISHLIST_BLOB_ACCESS === 'public' ? 'public' : 'private'
 
 function storage(): 'blob' | 'memory' {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return 'blob'
+  if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) return 'blob'
   if (process.env.VERCEL) throw new WishlistStorageUnavailable()
   return 'memory'
 }
