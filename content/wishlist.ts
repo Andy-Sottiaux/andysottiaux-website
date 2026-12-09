@@ -10,7 +10,7 @@ export type WishlistItem = {
   detail: string
   /** Exactly what to pick on the store page. Leave out when there is nothing to pick. */
   size?: string
-  /** Only set when read from the store page. */
+  /** Only set when read from the store page, or for Amazon from camelcamelcamel's tracker. */
   price?: string
   store: string
   href: string
@@ -32,7 +32,7 @@ export const WISHLIST = {
   sizes: [
     { label: 'Shirts and polos', value: 'Medium' },
     { label: 'Dress shirts', value: 'Medium, trim fit' },
-    { label: 'Pants', value: '33 waist, 30 inseam' },
+    { label: 'Pants', value: '32 waist, 30 inseam' },
     { label: 'Hats', value: 'L/XL' },
   ],
   items: [
@@ -80,14 +80,19 @@ export const WISHLIST = {
       },
     },
     {
+      // The id says charcoal, but Andy picked Medium Grey on 9 Dec. Ids never change once shared.
       id: 'ck-dress-pants-charcoal',
       brand: 'Calvin Klein',
-      name: 'Performance Dress Pants',
-      detail: 'Charcoal',
-      size: '33W x 30L',
+      name: 'Slim Fit Dress Pants',
+      detail: 'Medium Grey',
+      size: '32W x 30L',
+      price: '$50',
       store: 'Amazon',
       href: 'https://www.amazon.com/dp/B01MUBVYZ2?th=1&psc=1',
-      note: 'Check the size and color on the page before you order.',
+      image: {
+        src: '/wishlist/calvin-klein-dress-pants-medium-grey.jpg',
+        alt: 'Slim grey dress pants worn with a lavender shirt and dark loafers',
+      },
     },
     {
       id: 'ua-tech-golf-polo-white',
@@ -95,14 +100,14 @@ export const WISHLIST = {
       name: 'Tech Golf Polo',
       detail: 'White / Graphite',
       size: 'Medium',
+      price: '$28.11',
       store: 'Amazon',
-      href: 'https://www.amazon.com/dp/B01GH5GM5S?th=1',
+      href: 'https://www.amazon.com/dp/B01GH5GM5S?th=1&psc=1',
       image: {
         src: '/wishlist/under-armour-tech-polo.jpg',
         alt: 'White short-sleeve golf polo with a small grey logo',
         position: 'center 12%',
       },
-      note: 'Pick Medium on the page. The link may open on another size.',
     },
     {
       id: 'asics-5-panel-cap',
@@ -123,6 +128,7 @@ export const WISHLIST = {
       brand: 'DEWALT',
       name: 'FlexTorq Impact Driver Bit Set',
       detail: '40 pieces · model DWA2T40IR',
+      price: '$19.89',
       store: 'Amazon',
       href: 'https://www.amazon.com/dp/B00GMXFK3G',
       image: {
