@@ -1,0 +1,149 @@
+// Andy's gift list. Add an item here and it shows up on /wishlist.
+// `id` is what the "bought" marks are stored under, so never reuse or rename
+// one after the list has been shared.
+
+export type WishlistItem = {
+  id: string
+  brand: string
+  name: string
+  /** Color or pattern, as the store names it. */
+  detail: string
+  /** Exactly what to pick on the store page. Leave out when there is nothing to pick. */
+  size?: string
+  /** Only set when read from the store page. */
+  price?: string
+  store: string
+  href: string
+  image?: {
+    src: string
+    alt: string
+    /** `contain` keeps the whole product visible on the light tile. */
+    fit?: 'cover' | 'contain'
+    position?: string
+  }
+  note?: string
+}
+
+export const WISHLIST = {
+  id: 'christmas-2026',
+  title: "Andy's Christmas list",
+  season: 'Christmas 2026',
+  updated: 'December 9, 2026',
+  sizes: [
+    { label: 'Shirts and polos', value: 'Medium' },
+    { label: 'Dress shirts', value: 'Medium, trim fit' },
+    { label: 'Pants', value: '33 waist, 30 inseam' },
+    { label: 'Hats', value: 'L/XL' },
+  ],
+  items: [
+    {
+      id: 'mizzen-thistle-windowpane',
+      brand: 'Mizzen+Main',
+      name: 'Leeward Dress Shirt',
+      detail: 'Thistle Griffin Windowpane',
+      size: 'Medium · Trim fit · Regular length',
+      price: '$158',
+      store: 'Mizzen+Main',
+      href: 'https://www.mizzenandmain.com/products/thistle-griffin-windowpane-leeward-long-sleeve-dress-shirt',
+      image: {
+        src: '/wishlist/mizzen-thistle-windowpane.jpg',
+        alt: 'Folded dress shirt in a pale pink windowpane check',
+      },
+    },
+    {
+      id: 'mizzen-hemlock-check',
+      brand: 'Mizzen+Main',
+      name: 'Leeward Dress Shirt',
+      detail: 'Hemlock Straton Check',
+      size: 'Medium · Trim fit · Regular length',
+      price: '$158',
+      store: 'Mizzen+Main',
+      href: 'https://www.mizzenandmain.com/products/hemlock-straton-check-leeward-long-sleeve-dress-shirt',
+      image: {
+        src: '/wishlist/mizzen-hemlock-check.jpg',
+        alt: 'Folded dress shirt in a muted grey-green check',
+      },
+    },
+    {
+      id: 'buck-mason-seafarer-rugby',
+      brand: 'Buck Mason',
+      name: 'Seafarer Cotton Rugby Polo',
+      detail: 'India Ink',
+      size: 'Medium',
+      price: '$198',
+      store: 'Buck Mason',
+      href: 'https://www.buckmason.com/products/india-ink-seafarer-cotton-rugby-polo?variant=42274772058195',
+      image: {
+        src: '/wishlist/buck-mason-seafarer-rugby.jpg',
+        alt: 'Dark long-sleeve knit rugby polo with a three-button placket',
+        position: 'center 18%',
+      },
+    },
+    {
+      id: 'ck-dress-pants-charcoal',
+      brand: 'Calvin Klein',
+      name: 'Performance Dress Pants',
+      detail: 'Charcoal',
+      size: '33W x 30L',
+      store: 'Amazon',
+      href: 'https://www.amazon.com/dp/B01MUBVYZ2?th=1&psc=1',
+      note: 'Check the size and color on the page before you order.',
+    },
+    {
+      id: 'ua-tech-golf-polo-white',
+      brand: 'Under Armour',
+      name: 'Tech Golf Polo',
+      detail: 'White / Graphite',
+      size: 'Medium',
+      store: 'Amazon',
+      href: 'https://www.amazon.com/dp/B01GH5GM5S?th=1',
+      image: {
+        src: '/wishlist/under-armour-tech-polo.jpg',
+        alt: 'White short-sleeve golf polo with a small grey logo',
+        position: 'center 12%',
+      },
+      note: 'Pick Medium on the page. The link may open on another size.',
+    },
+    {
+      id: 'asics-5-panel-cap',
+      brand: 'ASICS',
+      name: 'Performance Running 5 Panel Cap',
+      detail: 'Performance Black',
+      size: 'L/XL',
+      price: '$40',
+      store: 'ASICS',
+      href: 'https://www.asics.com/us/en-us/performance-running-5-panel-cap/p/ANA_3013B331-001.html',
+      image: {
+        src: '/wishlist/asics-5-panel-cap.jpg',
+        alt: 'Black five-panel running cap with a white outline logo',
+      },
+    },
+    {
+      id: 'dewalt-flextorq-40',
+      brand: 'DEWALT',
+      name: 'FlexTorq Impact Driver Bit Set',
+      detail: '40 pieces · model DWA2T40IR',
+      store: 'Amazon',
+      href: 'https://www.amazon.com/dp/B00GMXFK3G',
+      image: {
+        src: '/wishlist/dewalt-flextorq-40pc.jpg',
+        alt: 'Open yellow and black case holding forty screwdriver bits',
+        fit: 'contain',
+      },
+    },
+    {
+      id: 'wyze-bulb-cam-pan-color',
+      brand: 'Wyze',
+      name: 'Bulb Cam Pan Color',
+      detail: 'Light bulb security camera · 1-pack',
+      price: '$99.98',
+      store: 'Wyze',
+      href: 'https://www.wyze.com/products/wyze-bulb-cam-pan-color',
+      image: {
+        src: '/wishlist/wyze-bulb-cam-pan-color.jpg',
+        alt: 'White pan-and-tilt camera hanging below a color light bulb',
+        fit: 'contain',
+      },
+    },
+  ] satisfies WishlistItem[],
+}
