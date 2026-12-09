@@ -2,12 +2,14 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Check, Eye, EyeOff } from 'lucide-react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { WISHLIST, type WishlistItem } from '@/content/wishlist'
 import styles from './wishlist.module.css'
 
-// The list is plain content. The only moving part is "shopper view": a
+// The page is a wrapped present: wrapping paper, a ribbon with a bow, and kraft
+// gift tags. The list itself is plain content. The only moving part is
+// "shopper view": a
 // shopper taps one button to see what is already bought and to mark their own
 // gift. Andy never taps it, so his list never shows what is taken.
 
@@ -61,6 +63,50 @@ async function loadClaimed(): Promise<string[]> {
   if (!response.ok) throw new Error(`wishlist ${response.status}`)
   const data = (await response.json()) as { claimed?: unknown }
   return Array.isArray(data.claimed) ? data.claimed.filter((id): id is string => typeof id === 'string') : []
+}
+
+// A slight, fixed tilt per tag, so the grid reads as hand-hung tags.
+const TILTS = [-0.9, 0.7, -0.4, 1, -0.7, 0.5, -1, 0.8]
+
+function Bow() {
+  return (
+    <svg className={styles.bow} viewBox="0 0 240 170" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="wishlist-bow-satin" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#de4a54" />
+          <stop offset="0.55" stopColor="#b3242f" />
+          <stop offset="1" stopColor="#86161f" />
+        </linearGradient>
+        <linearGradient id="wishlist-bow-tail" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#b3242f" />
+          <stop offset="1" stopColor="#7a111a" />
+        </linearGradient>
+      </defs>
+      <path d="M114 74C106 100 92 128 74 160L88 152L98 166C112 136 120 104 122 78Z" fill="url(#wishlist-bow-tail)" />
+      <path
+        d="M126 74C134 100 148 128 166 160L152 152L142 166C128 136 120 104 118 78Z"
+        fill="url(#wishlist-bow-tail)"
+      />
+      <path d="M118 64C100 40 60 8 34 22C10 35 22 72 60 80C82 85 104 76 118 68Z" fill="url(#wishlist-bow-satin)" />
+      <path d="M116 66C98 56 70 44 54 50C44 55 50 66 66 70C84 74 102 71 116 68Z" fill="#7a111a" opacity="0.8" />
+      <path d="M110 58C92 40 62 22 44 28C62 26 88 40 110 60Z" fill="#f2949a" opacity="0.55" />
+      <path
+        d="M122 64C140 40 180 8 206 22C230 35 218 72 180 80C158 85 136 76 122 68Z"
+        fill="url(#wishlist-bow-satin)"
+      />
+      <path d="M124 66C142 56 170 44 186 50C196 55 190 66 174 70C156 74 138 71 124 68Z" fill="#7a111a" opacity="0.8" />
+      <path d="M130 58C148 40 178 22 196 28C178 26 152 40 130 60Z" fill="#f2949a" opacity="0.55" />
+      <rect x="105" y="51" width="30" height="27" rx="9" fill="#a51f2a" />
+      <path
+        d="M110 57C116 54 124 54 130 57"
+        stroke="#ec7a82"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        fill="none"
+        opacity="0.8"
+      />
+    </svg>
+  )
 }
 
 export default function WishlistPage() {
@@ -154,20 +200,33 @@ export default function WishlistPage() {
 
   return (
     <main id="main-content" className={styles.page}>
+      <div className={styles.ribbon} aria-hidden="true" />
+      <div className={styles.twine} aria-hidden="true">
+        <span />
+        <span />
+      </div>
+      <Bow />
+
       <div className={styles.inner}>
-        <header className={styles.header}>
-          <p className={styles.eyebrow}>{WISHLIST.season}</p>
-          <h1 className={styles.title}>{WISHLIST.title}</h1>
-          <p className={styles.lead}>Here’s what’s on my list this year. Sizes and links are on each one.</p>
-          <dl className={styles.sizes}>
-            {WISHLIST.sizes.map((size) => (
-              <div key={size.label} className={styles.sizeRow}>
-                <dt>{size.label}</dt>
-                <dd>{size.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </header>
+        <div className={styles.heroHang}>
+          <header className={styles.heroTag}>
+            <h1 className={styles.title}>{WISHLIST.title}</h1>
+            <p className={styles.lead}>Here’s what’s on my list this year. Sizes and links are on each one.</p>
+            <section className={styles.sizes} aria-labelledby="sizes-heading">
+              <h2 id="sizes-heading" className={styles.sizesHeading}>
+                My sizes
+              </h2>
+              <dl className={styles.sizeList}>
+                {WISHLIST.sizes.map((size) => (
+                  <div key={size.label}>
+                    <dt>{size.label}</dt>
+                    <dd>{size.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </header>
+        </div>
 
         <section className={styles.shopper} aria-labelledby="shopper-heading" data-shopper={shopper ? 'on' : 'off'}>
           {shopper ? (
@@ -220,42 +279,40 @@ export default function WishlistPage() {
             const isClaimed = shopper && load === 'ready' && claimedIds.has(item.id)
             const isMine = isClaimed && mineIds.has(item.id)
             const label = `${item.brand} ${item.name}`
+            const tilt = { '--tilt': `${TILTS[index % TILTS.length]}deg` } as CSSProperties
             return (
-              <li key={item.id} className={styles.card} data-claimed={isClaimed ? 'true' : undefined}>
-                <a
-                  className={styles.media}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  data-fit={item.image?.fit}
-                >
-                  {item.image ? (
-                    <Image
-                      src={item.image.src}
-                      alt=""
-                      fill
-                      priority={index < 2}
-                      sizes="(min-width: 1024px) 340px, (min-width: 640px) 46vw, 92vw"
-                      style={{ objectFit: item.image.fit ?? 'cover', objectPosition: item.image.position ?? 'center' }}
-                    />
-                  ) : (
-                    <span className={styles.placeholder}>
-                      <span className={styles.placeholderBrand}>{item.brand}</span>
-                      <span className={styles.placeholderDetail}>{item.detail}</span>
-                    </span>
-                  )}
-                  {isClaimed && (
-                    <span className={styles.boughtBadge}>
-                      <Check aria-hidden="true" size={14} />
-                      Bought
-                    </span>
-                  )}
-                </a>
+              <li key={item.id} className={styles.tagItem} style={tilt}>
+                <article className={styles.tag} data-claimed={isClaimed ? 'true' : undefined}>
+                  <a
+                    className={styles.window}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  >
+                    {item.image ? (
+                      <Image
+                        src={item.image.src}
+                        alt=""
+                        fill
+                        priority={index < 2}
+                        sizes="(min-width: 1024px) 320px, (min-width: 640px) 44vw, 88vw"
+                        style={{
+                          objectFit: item.image.fit ?? 'cover',
+                          objectPosition: item.image.position ?? 'center',
+                        }}
+                      />
+                    ) : (
+                      <span className={styles.placeholder}>
+                        <span className={styles.placeholderBrand}>{item.brand}</span>
+                        <span className={styles.placeholderDetail}>{item.detail}</span>
+                      </span>
+                    )}
+                    {isClaimed && <span className={styles.stamp}>Bought</span>}
+                  </a>
 
-                <div className={styles.body}>
-                  <div className={styles.info}>
+                  <div className={styles.tagBody}>
                     <p className={styles.brand}>{item.brand}</p>
                     <h2 className={styles.name}>{item.name}</h2>
                     <p className={styles.detail}>{item.detail}</p>
@@ -282,7 +339,6 @@ export default function WishlistPage() {
                     <a className={styles.storeLink} href={item.href} target="_blank" rel="noopener noreferrer">
                       View at {item.store}
                       <span className={styles.srOnly}>: {label}</span>
-                      <ArrowUpRight aria-hidden="true" size={16} />
                     </a>
 
                     {shopper && (
@@ -342,14 +398,17 @@ export default function WishlistPage() {
                       </div>
                     )}
                   </div>
-                </div>
+                </article>
               </li>
             )
           })}
         </ul>
 
         <footer className={styles.footer}>
-          <p>Updated {WISHLIST.updated}.</p>
+          <p className={styles.signoff}>
+            Merry Christmas,<span className={styles.signature}> Andy</span>
+          </p>
+          <p className={styles.updated}>Updated {WISHLIST.updated}</p>
           <Link href="/" className={styles.footerLink}>
             andysottiaux.com
           </Link>
