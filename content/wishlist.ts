@@ -151,5 +151,19 @@ export const WISHLIST = {
         fit: 'contain',
       },
     },
+    {
+      id: 'amazon-basics-ratcheting-screwdriver-73',
+      brand: 'Amazon Basics',
+      name: 'Ratcheting Screwdriver and Precision Bit Set',
+      detail: '73 pieces with a carry case, black and red',
+      price: '$25.12',
+      store: 'Amazon',
+      href: 'https://www.amazon.com/dp/B07V4TFWFZ?th=1',
+      image: {
+        src: '/wishlist/amazon-basics-ratcheting-screwdriver-73pc.jpg',
+        alt: 'Red and black ratcheting screwdriver with sockets and rows of precision bits',
+        fit: 'contain',
+      },
+    },
   ] satisfies WishlistItem[],
 }
