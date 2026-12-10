@@ -1024,6 +1024,7 @@ def cartoon_head(tag, kind, M, neck):
 HEAD_FILE_KEYS = {'gold': 'head-nala', 'oliver': 'head-oliver', 'chi': 'head-piper'}
 HEAD_FILES = {'gold': 'heads/nala.py', 'oliver': 'heads/oliver.py', 'chi': 'heads/piper.py'}   # the photoreal heads
 CARTOON = A.get('cartoon') == '1'
+CHI_GOALIE = True        # Piper in goal (glove and goalie stick); dog_delivery.py sets False: she skates, no stick
 
 
 def head_builder(kind):
@@ -1114,7 +1115,7 @@ def build_dog(tag, kind, M, head_fn=None):
         ar = 0.027 if chi else 0.036
         arm = bh.capsule(f'{tag}_arm{sx}', ar, 0.104, limb, piv)
         paw = None
-        if chi and sx == 1:                  # the goalie's catching glove, big enough to read on her smaller frame
+        if chi and sx == 1 and CHI_GOALIE:   # the goalie's catching glove, big enough to read on her smaller frame
             bh.ellipsoid(f'{tag}_glove', (0.0575, 0.0325, 0.065), (0, 0, -0.127), M['glove'], piv, seg=32, rings=16)
             bh.torus(f'{tag}_glovecuff', 0.040, 0.012, M['trim'], piv, (0, 0, -0.074), seg=32, ring=10)
         else:
@@ -1143,7 +1144,11 @@ def build_dog(tag, kind, M, head_fn=None):
         bh.ellipsoid(f'{tag}_tailmesh', (0.026, 0.028, 0.052), (0, 0.020, 0.040),
                      M[f'{pre}_limb'] if kind == 'gold' else M['ol_ear'], d.tail, rot=Quaternion((1, 0, 0), -0.6))
 
-    # ---- stick: a world-space rig posed every frame (Nala shoots left, Oliver right; Piper's goalie stick)
+    # ---- stick: a world-space rig posed every frame (Nala shoots left, Oliver right; Piper's goalie stick, or no
+    # stick at all when she skates as a player)
+    if chi and not CHI_GOALIE:
+        d.spec, d.stick = None, None
+        return d
     d.spec = goalie_spec() if chi else spaniel_spec(-1 if kind == 'oliver' else 1)
     d.stick, _ = build_hockey_stick(tag, d.spec, M[f'{pre}_carbon'], M['stick_tape'])
     return d
@@ -2497,4 +2502,5 @@ def main():
         print(f'[dh] wrote frame {f}', flush=True)
 
 
-main()
+if __name__ == '__main__':      # dog_delivery.py imports this file for its dogs, sticks and pose helpers
+    main()

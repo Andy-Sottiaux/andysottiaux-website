@@ -20,9 +20,10 @@
   }
 }
 
-/* The dog film opens on the page's wrapping paper. The boot script names the film on <html>. */
+/* The dog film opens on the pond's night sky, a shade bluer than the bears'. The boot script names the
+   film on <html>. */
 :global(html[data-wl-film='dog-hockey']) .intro {
-  background-color: #183c2f;
+  background-color: #0e1a2a;
   background-image: url('/wishlist/intro/dog-hockey-landscape.jpg');
 }
 
