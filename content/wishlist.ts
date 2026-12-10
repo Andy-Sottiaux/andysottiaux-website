@@ -24,11 +24,16 @@ export type WishlistItem = {
   note?: string
 }
 
+/** Set once a browser has seen the homepage note about the list. */
+export const WISHLIST_POPUP_SEEN_KEY = 'wishlist:christmas-2026:popup-seen'
+
 export const WISHLIST = {
   id: 'christmas-2026',
   title: "Andy's Christmas list",
   season: 'Christmas 2026',
   updated: 'December 9, 2026',
+  /** The homepage note about the list stops showing after Christmas (Dallas time). */
+  popupUntil: '2026-12-27T06:00:00Z',
   sizes: [
     { label: 'Shirts and polos', value: 'Medium' },
     { label: 'Dress shirts', value: 'Medium, trim fit' },
@@ -162,6 +167,35 @@ export const WISHLIST = {
       image: {
         src: '/wishlist/amazon-basics-ratcheting-screwdriver-73pc.jpg',
         alt: 'Red and black ratcheting screwdriver with sockets and rows of precision bits',
+        fit: 'contain',
+      },
+    },
+    {
+      id: 'lululemon-logo-sport-polo',
+      brand: 'lululemon',
+      name: 'Logo Sport Polo Short Sleeve',
+      detail: 'Croc Dot WP Vapor Multi',
+      size: 'Medium',
+      price: '$98',
+      store: 'lululemon',
+      href: 'https://shop.lululemon.com/p/snap-front-perform-ss-polo-shirt/bteulbs82r?color=81754&sz=m',
+      image: {
+        src: '/wishlist/lululemon-logo-sport-polo.jpg',
+        alt: 'Light grey short-sleeve polo with a small logo on the chest',
+        position: 'center 22%',
+      },
+    },
+    {
+      id: 'taylormade-milled-grind-wedge-60',
+      brand: 'TaylorMade',
+      name: 'Milled Grind Wedge',
+      detail: 'Chrome, standard bounce, steel shaft',
+      size: '60° loft, 10° bounce, right-handed',
+      store: 'Amazon',
+      href: 'https://www.amazon.com/dp/B0DNTRJK5R?th=1',
+      image: {
+        src: '/wishlist/taylormade-milled-grind-wedge-60.jpg',
+        alt: 'Chrome TaylorMade wedge stamped 60',
         fit: 'contain',
       },
     },
