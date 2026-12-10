@@ -21,13 +21,19 @@ const DOCK_AFTER_MS = 900
 const UNWRAP_MS = 1150
 const DOCK_MS = 560
 const LIST = '/wishlist'
-const FILM = '/wishlist/intro/bear-hockey'
-// The peek loops this much of the film, then dips to dark and starts over.
-const PEEK_END_S = 3.4
+const INTRO_DIR = '/wishlist/intro'
+// The film the list plays. When the list can pick between films, this comes from that choice.
+const FILM_NAME = 'bear-hockey'
+// Which stretch of each film the peek loops (before any give-away), and whether the film ships a
+// separate -peek.jpg poster for it (when the film's first frame is plain wrapping paper).
+const PEEKS: Record<string, { start: number; end: number; peekPoster?: boolean }> = {
+  'bear-hockey': { start: 0, end: 3.4 },
+  'dog-hockey': { start: 0.8, end: 4.2, peekPoster: true },
+}
 const PEEK_DIP_S = 0.22
 
 type Phase = 'hidden' | 'invite' | 'unwrapping' | 'docking' | 'docked'
-type Film = { poster: string; video: string | null }
+type Film = { poster: string; video: string | null; start: number; end: number }
 
 function remember(key: string) {
   try {
@@ -77,13 +83,19 @@ export default function WishlistPopup() {
         remember(WISHLIST_POPUP_SEEN_KEY)
         // The same cut of the film the list will play, so the peek also warms its cache.
         const portrait = window.matchMedia('(max-aspect-ratio: 1/1)').matches
-        const base = `${FILM}-${portrait ? 'portrait' : 'landscape'}`
+        const base = `${INTRO_DIR}/${FILM_NAME}-${portrait ? 'portrait' : 'landscape'}`
+        const cut = PEEKS[FILM_NAME] ?? { start: 0, end: 3.4 }
         const probe = document.createElement('video')
         const h264 = probe.canPlayType('video/mp4; codecs="avc1.640028"') !== ''
         const saveData = Boolean(
           (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
         )
-        setFilm({ poster: `${base}.jpg`, video: calm() || saveData ? null : `${base}.${h264 ? 'mp4' : 'webm'}` })
+        setFilm({
+          poster: `${base}${cut.peekPoster ? '-peek' : ''}.jpg`,
+          video: calm() || saveData ? null : `${base}.${h264 ? 'mp4' : 'webm'}`,
+          start: cut.start,
+          end: cut.end,
+        })
         setPhase('invite')
       },
       seen ? DOCK_AFTER_MS : INVITE_AFTER_MS,
@@ -179,14 +191,22 @@ export default function WishlistPopup() {
     const v = peek.current
     if (phase !== 'invite' || !v || !film?.video) return
     v.muted = true
+    const { start, end } = film
     let frame = 0
     let restarting = false
+    if (start > 0) {
+      const toStart = () => {
+        v.currentTime = start
+      }
+      if (v.readyState >= 1) toStart()
+      else v.addEventListener('loadedmetadata', toStart, { once: true })
+    }
     const tick = () => {
-      if (!restarting && v.currentTime >= PEEK_END_S - PEEK_DIP_S) {
+      if (!restarting && v.currentTime >= end - PEEK_DIP_S) {
         restarting = true
         setDip(true)
         window.setTimeout(() => {
-          v.currentTime = 0
+          v.currentTime = start
         }, PEEK_DIP_S * 1000)
       }
       frame = window.requestAnimationFrame(tick)
