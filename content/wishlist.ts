@@ -191,6 +191,7 @@ export const WISHLIST = {
       name: 'Milled Grind Wedge',
       detail: 'Chrome, standard bounce, steel shaft',
       size: '60° loft, 10° bounce, right-handed',
+      price: '$129.99',
       store: 'Amazon',
       href: 'https://www.amazon.com/dp/B0DNTRJK5R?th=1',
       image: {
