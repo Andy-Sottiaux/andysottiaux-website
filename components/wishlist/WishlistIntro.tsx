@@ -2,15 +2,15 @@
 
 import { ChevronsRight } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { bootIntroOnClient, INTRO_SEEN_KEY } from './introBoot'
+import { bootIntroOnClient, INTRO_SEEN_KEY, pickIntroFilm } from './introBoot'
 import styles from './intro.module.css'
 
-// A six-second film before the list: two polar bears play hockey with a tiny present, and the last
-// shot fills the screen with this page's wrapping paper, which fades into the page. Rendered in Blender
-// (scripts/wishlist-intro). It plays once per visit, never for reduced motion or data saver, and gets
-// out of the way if the video can't play.
+// A short film before the list: Andy's dogs (or two polar bears) play hockey with a tiny present,
+// and the last shot fills the screen with this page's wrapping paper, which fades into the page.
+// introBoot.ts picks the film. Rendered in Blender (scripts/wishlist-intro). It plays once per visit,
+// never for reduced motion or data saver, and gets out of the way if the video can't play.
 
-const FILM = '/wishlist/intro/bear-hockey'
+const INTRO_DIR = '/wishlist/intro'
 const FADE_MS = 700
 const QUICK_MS = 300
 const LEAD_S = 0.3 // start fading this long before the end, over the film's last held frame
@@ -66,7 +66,7 @@ export default function WishlistIntro({ replay = false }: { replay?: boolean }) 
     const portrait = window.matchMedia('(max-aspect-ratio: 1/1)').matches
     const h264 = v.canPlayType('video/mp4; codecs="avc1.640028"') !== ''
     v.muted = true
-    v.src = `${FILM}-${portrait ? 'portrait' : 'landscape'}.${h264 ? 'mp4' : 'webm'}`
+    v.src = `${INTRO_DIR}/${pickIntroFilm()}-${portrait ? 'portrait' : 'landscape'}.${h264 ? 'mp4' : 'webm'}`
 
     let frame = 0
     const watch = () => {

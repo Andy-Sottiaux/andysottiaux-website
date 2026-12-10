@@ -1,6 +1,5 @@
 import { randomBytes, scryptSync } from 'node:crypto'
 import { defineConfig, devices } from '@playwright/test'
-import { WISHLIST_DOCK_HIDDEN_KEY, WISHLIST_POPUP_SEEN_KEY } from './content/wishlist'
 
 const PORT = Number(process.env.PORT ?? 3100)
 const TEST_CONTROL_PASSWORD = 'test-device-control-password'
@@ -27,20 +26,6 @@ export default defineConfig({
     : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    // The homepage invites visitors to the Christmas list. Tests start with the
-    // invitation seen and its corner note closed; tests/wishlist-popup.spec.ts covers the note itself.
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin: `http://127.0.0.1:${PORT}`,
-          localStorage: [
-            { name: WISHLIST_POPUP_SEEN_KEY, value: '1' },
-            { name: WISHLIST_DOCK_HIDDEN_KEY, value: '1' },
-          ],
-        },
-      ],
-    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

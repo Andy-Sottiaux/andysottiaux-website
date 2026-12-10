@@ -24,19 +24,11 @@ export type WishlistItem = {
   note?: string
 }
 
-/** Set once a browser has seen the homepage invitation to the list. A new name from the small
- *  corner note it replaced, so browsers that saw that note still get the invitation once. */
-export const WISHLIST_POPUP_SEEN_KEY = 'wishlist:christmas-2026:invite-seen'
-/** Set once a visitor closes the small corner note that stays after the invitation. */
-export const WISHLIST_DOCK_HIDDEN_KEY = 'wishlist:christmas-2026:dock-hidden'
-
 export const WISHLIST = {
   id: 'christmas-2026',
   title: "Andy's Christmas list",
   season: 'Christmas 2026',
   updated: 'December 9, 2026',
-  /** The homepage note about the list stops showing after Christmas (Dallas time). */
-  popupUntil: '2026-12-27T06:00:00Z',
   items: [
     {
       id: 'mizzen-thistle-windowpane',

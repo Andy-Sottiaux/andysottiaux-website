@@ -128,7 +128,7 @@ test.describe('the hockey intro', () => {
       await page.goto('/wishlist')
       await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'play')
       const film = page.locator('video')
-      await expect(film).toHaveAttribute('src', /\/wishlist\/intro\/bear-hockey-(portrait|landscape)\.(mp4|webm)$/)
+      await expect(film).toHaveAttribute('src', /\/wishlist\/intro\/dog-hockey-(portrait|landscape)\.(mp4|webm)$/)
       await expect(film).toHaveAttribute('data-ready', 'true')
 
       await page.getByRole('button', { name: SKIP }).click()
@@ -139,6 +139,20 @@ test.describe('the hockey intro', () => {
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'skip')
       await expect(page.locator('video')).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('plays the bear film when the link asks for it', async ({ browser }) => {
+    const context = await browser.newContext()
+    try {
+      const page = await context.newPage()
+      await page.goto('/wishlist?film=bear-hockey')
+      await expect(page.locator('html')).toHaveAttribute('data-wl-film', 'bear-hockey')
+      const film = page.locator('video')
+      await expect(film).toHaveAttribute('src', /\/wishlist\/intro\/bear-hockey-(portrait|landscape)\.(mp4|webm)$/)
+      await expect(film).toHaveAttribute('data-ready', 'true')
     } finally {
       await context.close()
     }

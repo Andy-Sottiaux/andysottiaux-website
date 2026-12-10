@@ -1,8 +1,6 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
-import { Gift } from 'lucide-react'
 import { useFieldTheme } from '../fieldTheme'
 import Tile from './Tile'
 
@@ -67,7 +65,7 @@ export default function IdentityTile({ onOpen }: { onOpen?: () => void }) {
             Hardware + software engineer.
           </p>
 
-          <div className="flex flex-shrink-0 flex-wrap justify-center gap-2 lg:flex-nowrap lg:justify-start lg:gap-1 xl:gap-1.5">
+          <div className="flex flex-shrink-0 justify-center lg:justify-start">
             <a
               href="mailto:andrewsottiaux@gmail.com"
               className="relative z-10 inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-base font-semibold tracking-tight transition-all hover:gap-2.5 lg:gap-1 lg:px-1.5 lg:py-1 lg:text-xs xl:px-2 xl:text-sm"
@@ -83,19 +81,6 @@ export default function IdentityTile({ onOpen }: { onOpen?: () => void }) {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
             </a>
-            {/* On the one-screen desktop dashboard it shrinks to the gift icon. */}
-            <Link
-              href="/wishlist"
-              title="Christmas list"
-              className="relative z-10 inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-base font-semibold tracking-tight transition-all lg:gap-1 lg:px-1.5 lg:py-1 lg:text-xs xl:px-2 xl:text-sm"
-              style={{
-                color: isLight ? '#b3242f' : '#ff9aa2',
-                background: isLight ? 'rgba(179, 36, 47, 0.08)' : 'rgba(255, 154, 162, 0.1)',
-              }}
-            >
-              <Gift className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-              <span className="lg:sr-only">Christmas list</span>
-            </Link>
           </div>
         </div>
       </div>

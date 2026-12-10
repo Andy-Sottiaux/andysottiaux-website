@@ -1815,4 +1815,5 @@ def main():
         print(f'[bh] wrote frame {f}', flush=True)
 
 
-main()
+if __name__ == '__main__':      # dog_hockey.py imports this file for its scene, helpers and render setup
+    main()

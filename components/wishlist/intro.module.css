@@ -20,6 +20,18 @@
   }
 }
 
+/* The dog film opens on the page's wrapping paper. The boot script names the film on <html>. */
+:global(html[data-wl-film='dog-hockey']) .intro {
+  background-color: #183c2f;
+  background-image: url('/wishlist/intro/dog-hockey-landscape.jpg');
+}
+
+@media (max-aspect-ratio: 1/1) {
+  :global(html[data-wl-film='dog-hockey']) .intro {
+    background-image: url('/wishlist/intro/dog-hockey-portrait.jpg');
+  }
+}
+
 :global(html[data-wl-intro='play']) .intro,
 :global(html[data-wl-intro='leaving']) .intro {
   display: block;
