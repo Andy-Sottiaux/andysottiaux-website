@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Check, Eye, EyeOff } from 'lucide-react'
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { WISHLIST, type WishlistItem } from '@/content/wishlist'
+import WishlistIntro from './WishlistIntro'
 import styles from './wishlist.module.css'
 
 // The page is a wrapped present: wrapping paper, a ribbon with a bow, and kraft
@@ -117,6 +118,7 @@ export default function WishlistPage() {
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState<{ itemId: string; text: string } | null>(null)
+  const [introRun, setIntroRun] = useState(0)
 
   const refresh = useCallback(async () => {
     setLoad((current) => (current === 'ready' ? current : 'loading'))
@@ -200,6 +202,7 @@ export default function WishlistPage() {
 
   return (
     <main id="main-content" className={styles.page}>
+      <WishlistIntro key={introRun} replay={introRun > 0} />
       <div className={styles.ribbon} aria-hidden="true" />
       <div className={styles.twine} aria-hidden="true">
         <span />
@@ -208,23 +211,10 @@ export default function WishlistPage() {
       <Bow />
 
       <div className={styles.inner}>
-        <div className={styles.heroHang}>
+        <div key={introRun} className={styles.heroHang}>
           <header className={styles.heroTag}>
             <h1 className={styles.title}>{WISHLIST.title}</h1>
             <p className={styles.lead}>Here’s what’s on my list this year. Sizes and links are on each one.</p>
-            <section className={styles.sizes} aria-labelledby="sizes-heading">
-              <h2 id="sizes-heading" className={styles.sizesHeading}>
-                My sizes
-              </h2>
-              <dl className={styles.sizeList}>
-                {WISHLIST.sizes.map((size) => (
-                  <div key={size.label}>
-                    <dt>{size.label}</dt>
-                    <dd>{size.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
           </header>
         </div>
 
@@ -407,6 +397,9 @@ export default function WishlistPage() {
         <footer className={styles.footer}>
           <p className={styles.signoff}>Merry Christmas</p>
           <p className={styles.updated}>Updated {WISHLIST.updated}</p>
+          <button type="button" className={styles.replay} onClick={() => setIntroRun((run) => run + 1)}>
+            Watch the hockey intro again
+          </button>
           <Link href="/" className={styles.footerLink}>
             andysottiaux.com
           </Link>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { IM_Fell_English } from 'next/font/google'
 import WishlistPage from '@/components/wishlist/WishlistPage'
+import { INTRO_BOOT } from '@/components/wishlist/introBoot'
 import { WISHLIST } from '@/content/wishlist'
 
 // A page for family, shared by link. It stays out of search and the sitemap.
@@ -30,6 +31,7 @@ export const metadata: Metadata = {
 export default function Wishlist() {
   return (
     <div className={fell.variable}>
+      <script dangerouslySetInnerHTML={{ __html: INTRO_BOOT }} />
       <WishlistPage />
     </div>
   )

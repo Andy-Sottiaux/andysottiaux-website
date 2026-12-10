@@ -1,8 +1,18 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test, type BrowserContext } from '@playwright/test'
 import { WISHLIST } from '../content/wishlist'
 
 const SHOW = 'Show what’s been bought'
+const SKIP = 'Skip intro'
+
+// The hockey intro plays once per visit. Tests about the list start as a return visit.
+async function skipIntro(context: BrowserContext) {
+  await context.addInitScript(() => window.sessionStorage.setItem('wishlist:intro', 'seen'))
+}
+
+test.beforeEach(async ({ context }) => {
+  await skipIntro(context)
+})
 
 test('lists every gift with its size and store link, with nothing marked as bought', async ({ page }, testInfo) => {
   await page.goto('/wishlist')
@@ -43,6 +53,7 @@ test('a shopper marks a gift as bought, other shoppers see it, and Andy does not
   const andyContext = await browser.newContext()
 
   try {
+    for (const context of [shopperContext, otherContext, andyContext]) await skipIntro(context)
     await shopperContext.addInitScript((value) => window.localStorage.setItem('wishlist:token', value), token)
     const shopper = await shopperContext.newPage()
     await shopper.goto('/wishlist')
@@ -105,4 +116,68 @@ test('@a11y wishlist has no automated accessibility violations in either view', 
   await page.getByRole('button', { name: SHOW }).click()
   await expect(page.getByText(/\d+ of \d+ bought so far/)).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+})
+
+test.describe('the hockey intro', () => {
+  test('plays before the list, Skip hands over, and a reload in the same visit goes straight to the list', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext()
+    try {
+      const page = await context.newPage()
+      await page.goto('/wishlist')
+      await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'play')
+      const film = page.locator('video')
+      await expect(film).toHaveAttribute('src', /\/wishlist\/intro\/bear-hockey-(portrait|landscape)\.(mp4|webm)$/)
+      await expect(film).toHaveAttribute('data-ready', 'true')
+
+      await page.getByRole('button', { name: SKIP }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'done')
+      await expect(page.locator('video')).toHaveCount(0)
+      await expect(page.getByRole('heading', { level: 1, name: WISHLIST.title })).toBeVisible()
+
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'skip')
+      await expect(page.locator('video')).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('hands over to the list on its own when the film ends', async ({ browser }) => {
+    test.slow()
+    const context = await browser.newContext()
+    try {
+      const page = await context.newPage()
+      await page.goto('/wishlist')
+      await expect(page.locator('video')).toHaveAttribute('data-ready', 'true')
+      await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'done', { timeout: 20_000 })
+      await expect(page.locator('video')).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('never plays for visitors who ask for reduced motion', async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: 'reduce' })
+    try {
+      const page = await context.newPage()
+      await page.goto('/wishlist')
+      await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'skip')
+      await expect(page.getByRole('button', { name: SKIP })).toBeHidden()
+      await expect(page.getByRole('heading', { level: 1, name: WISHLIST.title })).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('the footer button plays it again', async ({ page }) => {
+    await page.goto('/wishlist')
+    await expect(page.locator('video')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Watch the hockey intro again' }).click()
+    await expect(page.locator('video')).toHaveAttribute('data-ready', 'true')
+    await page.getByRole('button', { name: SKIP }).click()
+    await expect(page.locator('video')).toHaveCount(0)
+    await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'done')
+  })
 })

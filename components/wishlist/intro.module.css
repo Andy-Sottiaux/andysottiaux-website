@@ -1,0 +1,79 @@
+/* The hockey intro: a full-screen film over the page that fades into the list. Hidden unless the boot
+   script in app/wishlist/page.tsx decided to play it, so no-JS visitors and returning visitors only
+   ever see the list. */
+
+.intro {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: #0b1626 url('/wishlist/intro/bear-hockey-landscape.jpg') center / cover no-repeat;
+  touch-action: none;
+  overscroll-behavior: contain;
+  transition: opacity 700ms ease;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .intro {
+    background-image: url('/wishlist/intro/bear-hockey-portrait.jpg');
+  }
+}
+
+:global(html[data-wl-intro='play']) .intro,
+:global(html[data-wl-intro='leaving']) .intro {
+  display: block;
+}
+
+.intro[data-leaving='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.film[data-ready='true'] {
+  opacity: 1;
+}
+
+.skip {
+  position: absolute;
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem 0 1.1rem;
+  border: 1px solid rgba(247, 240, 225, 0.45);
+  border-radius: 999px;
+  background: rgba(8, 20, 34, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f7f0e1;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.skip:hover {
+  border-color: #f7f0e1;
+  background: rgba(8, 20, 34, 0.6);
+}
+
+.skip:focus-visible {
+  outline: 2px solid #d9ad55;
+  outline-offset: 3px;
+}

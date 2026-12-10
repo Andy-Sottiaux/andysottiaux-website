@@ -24,8 +24,10 @@ export type WishlistItem = {
   note?: string
 }
 
-/** Set once a browser has seen the homepage note about the list. */
+/** Set once a browser has seen the homepage invitation to the list. */
 export const WISHLIST_POPUP_SEEN_KEY = 'wishlist:christmas-2026:popup-seen'
+/** Set once a visitor closes the small corner note that stays after the invitation. */
+export const WISHLIST_DOCK_HIDDEN_KEY = 'wishlist:christmas-2026:dock-hidden'
 
 export const WISHLIST = {
   id: 'christmas-2026',
@@ -34,12 +36,6 @@ export const WISHLIST = {
   updated: 'December 9, 2026',
   /** The homepage note about the list stops showing after Christmas (Dallas time). */
   popupUntil: '2026-12-27T06:00:00Z',
-  sizes: [
-    { label: 'Shirts and polos', value: 'Medium' },
-    { label: 'Dress shirts', value: 'Medium, trim fit' },
-    { label: 'Pants', value: '32 waist, 30 inseam' },
-    { label: 'Hats', value: 'L/XL' },
-  ],
   items: [
     {
       id: 'mizzen-thistle-windowpane',

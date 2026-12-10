@@ -194,6 +194,11 @@
   }
 }
 
+/* While the intro film plays, the name tag waits; it swings in as the film fades. */
+:global(html[data-wl-intro='play']) .heroHang {
+  animation-play-state: paused;
+}
+
 .heroTag {
   --cut: 28px;
   --hole-y: var(--hero-hole-y);
@@ -226,43 +231,6 @@
   font-size: 1.0625rem;
   line-height: 1.5;
   color: var(--ink-soft);
-}
-
-.sizes {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 2px dashed rgba(90, 66, 48, 0.45);
-}
-
-.sizesHeading {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 1.375rem;
-  font-style: italic;
-  font-weight: 400;
-  color: var(--ink);
-}
-
-.sizeList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem 1rem;
-  max-width: 26rem;
-  margin: 0.9rem auto 0;
-}
-
-.sizeList dt {
-  font-size: 0.8125rem;
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
-
-.sizeList dd {
-  margin: 0.2rem 0 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  line-height: 1.3;
-  color: var(--ink);
 }
 
 /* Shopper view, stitched onto the paper */
@@ -696,10 +664,6 @@
   color: var(--snow);
 }
 
-.signature {
-  display: block;
-}
-
 .updated {
   margin: 1.25rem 0 0;
   font-size: 0.875rem;
@@ -713,6 +677,24 @@
   color: var(--snow);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.replay {
+  display: block;
+  margin: 0.35rem auto 0;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--snow-soft);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.replay:hover {
+  color: var(--snow);
 }
 
 .srOnly {
