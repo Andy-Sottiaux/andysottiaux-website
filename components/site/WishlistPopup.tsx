@@ -1,15 +1,16 @@
 'use client'
 
-import { X } from 'lucide-react'
+import { Play, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { WISHLIST, WISHLIST_DOCK_HIDDEN_KEY, WISHLIST_POPUP_SEEN_KEY } from '@/content/wishlist'
 import styles from './wishlistPopup.module.css'
 
 // The homepage invitation to the Christmas list, until Christmas is over.
 //
-// First visit: a wrapped present drops into the middle of the screen and wiggles. "Unwrap it" pulls
-// off the bow and lid, floods the screen with the list's wrapping paper and opens the list, where the
-// hockey intro plays. "Maybe later" tucks the present into the bottom-right corner as a small note.
+// First visit: a sneak peek of the hockey film, wrapped in the list's ribbon and bow, drops into the
+// middle of the screen. It loops the first few seconds and keeps the slapshot for the real thing.
+// "Unwrap it" pulls off the bow and ribbon, floods the screen with the list's wrapping paper and opens
+// the list, where the whole film plays. "Maybe later" tucks the present into the bottom-right corner as a small note.
 // Later visits: only the corner note, until the visitor closes it.
 //
 // The list is opened with a full page load, not a client-side route change, so the intro's boot
@@ -20,9 +21,13 @@ const DOCK_AFTER_MS = 900
 const UNWRAP_MS = 1150
 const DOCK_MS = 560
 const LIST = '/wishlist'
-const POSTER = '/wishlist/intro/bear-hockey'
+const FILM = '/wishlist/intro/bear-hockey'
+// The peek loops this much of the film, then dips to dark and starts over.
+const PEEK_END_S = 3.4
+const PEEK_DIP_S = 0.22
 
 type Phase = 'hidden' | 'invite' | 'unwrapping' | 'docking' | 'docked'
+type Film = { poster: string; video: string | null }
 
 function remember(key: string) {
   try {
@@ -47,6 +52,9 @@ export default function WishlistPopup() {
   const present = useRef<HTMLDivElement>(null)
   const primary = useRef<HTMLAnchorElement>(null)
   const later = useRef<HTMLButtonElement>(null)
+  const peek = useRef<HTMLVideoElement>(null)
+  const [film, setFilm] = useState<Film | null>(null)
+  const [dip, setDip] = useState(false)
 
   useEffect(() => {
     if (Date.now() > Date.parse(WISHLIST.popupUntil)) return
@@ -67,10 +75,16 @@ export default function WishlistPopup() {
           return
         }
         remember(WISHLIST_POPUP_SEEN_KEY)
-        setPhase('invite')
-        // Warm up the intro's first frame so the hand-off from the paper is instant.
+        // The same cut of the film the list will play, so the peek also warms its cache.
         const portrait = window.matchMedia('(max-aspect-ratio: 1/1)').matches
-        new Image().src = `${POSTER}-${portrait ? 'portrait' : 'landscape'}.jpg`
+        const base = `${FILM}-${portrait ? 'portrait' : 'landscape'}`
+        const probe = document.createElement('video')
+        const h264 = probe.canPlayType('video/mp4; codecs="avc1.640028"') !== ''
+        const saveData = Boolean(
+          (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+        )
+        setFilm({ poster: `${base}.jpg`, video: calm() || saveData ? null : `${base}.${h264 ? 'mp4' : 'webm'}` })
+        setPhase('invite')
       },
       seen ? DOCK_AFTER_MS : INVITE_AFTER_MS,
     )
@@ -160,6 +174,39 @@ export default function WishlistPopup() {
     }
   }, [phase, dismiss])
 
+  // Loop the opening of the film, with a soft dip to dark between passes.
+  useEffect(() => {
+    const v = peek.current
+    if (phase !== 'invite' || !v || !film?.video) return
+    v.muted = true
+    let frame = 0
+    let restarting = false
+    const tick = () => {
+      if (!restarting && v.currentTime >= PEEK_END_S - PEEK_DIP_S) {
+        restarting = true
+        setDip(true)
+        window.setTimeout(() => {
+          v.currentTime = 0
+        }, PEEK_DIP_S * 1000)
+      }
+      frame = window.requestAnimationFrame(tick)
+    }
+    const onSeeked = () => {
+      if (!restarting) return
+      restarting = false
+      setDip(false)
+    }
+    v.addEventListener('seeked', onSeeked)
+    v.play().catch(() => {
+      // Autoplay refused (Low Power Mode): the poster stays, which is fine.
+    })
+    frame = window.requestAnimationFrame(tick)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      v.removeEventListener('seeked', onSeeked)
+    }
+  }, [phase, film])
+
   if (phase === 'hidden') return null
 
   if (phase === 'docked') {
@@ -201,27 +248,40 @@ export default function WishlistPopup() {
         aria-labelledby="wishlist-invite-title"
         aria-describedby="wishlist-invite-text"
       >
-        <div className={styles.presentWrap} ref={present}>
+        <div className={styles.peekWrap} ref={present}>
           <span className={styles.glow} aria-hidden="true" />
           <span className={styles.shadow} aria-hidden="true" />
           {SPARKS.map((spark, index) => (
             <Spark key={index} {...spark} />
           ))}
-          <div className={styles.present} aria-hidden="true">
-            <div className={styles.box}>
-              <span className={styles.ribbonV} />
-              <span className={styles.ribbonH} />
+          <div className={styles.peek} aria-hidden="true">
+            <div className={styles.screen} style={film ? { backgroundImage: `url(${film.poster})` } : undefined}>
+              {film?.video && (
+                <video
+                  ref={peek}
+                  className={styles.film}
+                  data-dip={dip ? 'true' : undefined}
+                  src={film.video}
+                  poster={film.poster}
+                  muted
+                  playsInline
+                  preload="auto"
+                  tabIndex={-1}
+                />
+              )}
+              <span className={styles.peekLabel}>
+                <Play size={11} fill="currentColor" aria-hidden="true" />
+                Sneak peek
+              </span>
             </div>
-            <div className={styles.lid}>
-              <span className={styles.ribbonV} />
-            </div>
-            <span className={styles.twine} />
-            <span className={styles.tag}>
-              <span className={styles.tagHole} />
-              Open me
-            </span>
-            <Bow className={styles.bow} />
           </div>
+          <span className={styles.band} aria-hidden="true" />
+          <span className={styles.twine} aria-hidden="true" />
+          <span className={styles.tag} aria-hidden="true">
+            <span className={styles.tagHole} />
+            Open me
+          </span>
+          <Bow className={styles.bow} />
         </div>
 
         <div className={styles.copy}>
@@ -230,7 +290,7 @@ export default function WishlistPopup() {
             Something’s waiting under the&nbsp;tree
           </h2>
           <p id="wishlist-invite-text" className={styles.text}>
-            A little surprise, then my Christmas list, with sizes and links for everything.
+            A short holiday film, then my Christmas list, with sizes and links for everything.
           </p>
           <div className={styles.actions}>
             <a ref={primary} href={LIST} className={styles.primary} onClick={unwrap}>
@@ -250,12 +310,12 @@ export default function WishlistPopup() {
 
 // Gold glints around the present. fx/fy is where each one flies when the present is unwrapped.
 const SPARKS = [
-  { x: -18, y: 22, size: 16, delay: 0, fx: -120, fy: -70 },
-  { x: 104, y: 8, size: 11, delay: 0.9, fx: 70, fy: -130 },
-  { x: 116, y: 70, size: 14, delay: 1.7, fx: 140, fy: -10 },
-  { x: -10, y: 96, size: 10, delay: 2.4, fx: -150, fy: 30 },
-  { x: 40, y: -26, size: 9, delay: 1.3, fx: -30, fy: -150 },
-  { x: 96, y: 118, size: 9, delay: 0.5, fx: 110, fy: 90 },
+  { x: -6, y: 18, size: 18, delay: 0, fx: -160, fy: -80 },
+  { x: 104, y: 10, size: 13, delay: 0.9, fx: 120, fy: -140 },
+  { x: 106, y: 72, size: 16, delay: 1.7, fx: 170, fy: 10 },
+  { x: -5, y: 84, size: 12, delay: 2.4, fx: -180, fy: 40 },
+  { x: 22, y: -12, size: 10, delay: 1.3, fx: -40, fy: -170 },
+  { x: 86, y: 104, size: 11, delay: 0.5, fx: 140, fy: 110 },
 ]
 
 function Spark({ x, y, size, delay, fx, fy }: (typeof SPARKS)[number]) {

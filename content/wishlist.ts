@@ -24,8 +24,9 @@ export type WishlistItem = {
   note?: string
 }
 
-/** Set once a browser has seen the homepage invitation to the list. */
-export const WISHLIST_POPUP_SEEN_KEY = 'wishlist:christmas-2026:popup-seen'
+/** Set once a browser has seen the homepage invitation to the list. A new name from the small
+ *  corner note it replaced, so browsers that saw that note still get the invitation once. */
+export const WISHLIST_POPUP_SEEN_KEY = 'wishlist:christmas-2026:invite-seen'
 /** Set once a visitor closes the small corner note that stays after the invitation. */
 export const WISHLIST_DOCK_HIDDEN_KEY = 'wishlist:christmas-2026:dock-hidden'
 

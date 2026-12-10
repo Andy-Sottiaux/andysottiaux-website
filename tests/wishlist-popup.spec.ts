@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { WISHLIST } from '../content/wishlist'
+import { WISHLIST, WISHLIST_DOCK_HIDDEN_KEY, WISHLIST_POPUP_SEEN_KEY } from '../content/wishlist'
 import { mockPortfolioNetwork } from './support/mockPortfolioNetwork'
 
 // Every other test starts with the invitation seen and its corner note closed (playwright.config.ts).
@@ -90,12 +90,35 @@ test('with reduced motion, Unwrap it goes straight to the list', async ({ browse
   }
 })
 
+test('a browser that saw the old corner note still gets the invitation once', async ({ page }) => {
+  await mockPortfolioNetwork(page)
+  await page.addInitScript(() => window.localStorage.setItem('wishlist:christmas-2026:popup-seen', '1'))
+  await page.goto('/')
+  await expect(page.getByRole('dialog', { name: INVITE })).toBeVisible()
+})
+
+test('the invitation shows a looping sneak peek of the film', async ({ page }) => {
+  await mockPortfolioNetwork(page)
+  await page.goto('/')
+  const invite = page.getByRole('dialog', { name: INVITE })
+  await expect(invite).toBeVisible()
+  const film = invite.locator('video')
+  await expect(film).toHaveAttribute('src', /\/wishlist\/intro\/bear-hockey-(portrait|landscape)\.(mp4|webm)$/)
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 }).toBeGreaterThan(0.5)
+  // It loops the opening and never reaches the slapshot.
+  await page.waitForTimeout(4_000)
+  expect(await film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(3.5)
+})
+
 test('the homepage button plays the intro too', async ({ page }) => {
   await mockPortfolioNetwork(page)
-  await page.addInitScript(() => {
-    window.localStorage.setItem('wishlist:christmas-2026:popup-seen', '1')
-    window.localStorage.setItem('wishlist:christmas-2026:dock-hidden', '1')
-  })
+  await page.addInitScript(
+    ([seen, hidden]) => {
+      window.localStorage.setItem(seen, '1')
+      window.localStorage.setItem(hidden, '1')
+    },
+    [WISHLIST_POPUP_SEEN_KEY, WISHLIST_DOCK_HIDDEN_KEY],
+  )
   await page.goto('/')
   await page.getByRole('link', { name: 'Christmas list' }).click()
   await page.waitForURL('**/wishlist')
