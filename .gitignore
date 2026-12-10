@@ -42,3 +42,6 @@ next-env.d.ts
 # python ops scripts
 __pycache__/
 *.pyc
+
+# the dog film's frames (scripts/wishlist-intro/README.md)
+/scripts/wishlist-intro/dogs-2d/out/

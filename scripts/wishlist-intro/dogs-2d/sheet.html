@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pose sheet</title>
+<style>html, body { margin: 0; background: #0e1a2a; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+  // sheet.html?module=dogs/nala.js&w=1600&h=1000[&arg=...]: calls the module's exported sheet(ctx, W, H, arg) on a
+  // plain night-ice backdrop, for a look at a character or prop in several poses at once.
+  const p = new URLSearchParams(location.search)
+  const W = Number(p.get('w') || 1600)
+  const H = Number(p.get('h') || 1000)
+  const c = document.getElementById('c')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  window.ready = (async () => {
+    const mod = await import('./' + p.get('module'))
+    if (mod.preload) await mod.preload()
+    await document.fonts.ready
+    const g = ctx.createLinearGradient(0, 0, 0, H)
+    g.addColorStop(0, '#1b3150')
+    g.addColorStop(0.55, '#2c4a6e')
+    g.addColorStop(0.56, '#9fc0d8')
+    g.addColorStop(1, '#d7e7f1')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    if (!mod.sheet) throw new Error(`${p.get('module')} exports no sheet(ctx, W, H)`)
+    await mod.sheet(ctx, W, H, p.get('arg'))
+  })()
+</script>
+</body>
+</html>
