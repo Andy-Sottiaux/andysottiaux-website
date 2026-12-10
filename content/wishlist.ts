@@ -28,7 +28,7 @@ export const WISHLIST = {
   id: 'christmas-2026',
   title: "Andy's Christmas list",
   season: 'Christmas 2026',
-  updated: 'December 9, 2026',
+  updated: 'December 10, 2026',
   items: [
     {
       id: 'mizzen-thistle-windowpane',
@@ -186,6 +186,20 @@ export const WISHLIST = {
       image: {
         src: '/wishlist/taylormade-milled-grind-wedge-60.jpg',
         alt: 'Chrome TaylorMade wedge stamped 60',
+        fit: 'contain',
+      },
+    },
+    {
+      id: 'bambu-lab-h2d',
+      brand: 'Bambu Lab',
+      name: 'H2D 3D Printer',
+      detail: 'Printer only (pick “H2D” at the store)',
+      price: '$1,449',
+      store: 'Bambu Lab',
+      href: 'https://us.store.bambulab.com/products/h2d',
+      image: {
+        src: '/wishlist/bambu-lab-h2d.jpg',
+        alt: 'Grey and black enclosed 3D printer with a glass front door',
         fit: 'contain',
       },
     },
