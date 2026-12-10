@@ -405,9 +405,7 @@ export default function WishlistPage() {
         </ul>
 
         <footer className={styles.footer}>
-          <p className={styles.signoff}>
-            Merry Christmas,<span className={styles.signature}> Andy</span>
-          </p>
+          <p className={styles.signoff}>Merry Christmas</p>
           <p className={styles.updated}>Updated {WISHLIST.updated}</p>
           <Link href="/" className={styles.footerLink}>
             andysottiaux.com
