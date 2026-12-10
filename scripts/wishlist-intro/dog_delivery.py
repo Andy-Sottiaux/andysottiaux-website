@@ -85,6 +85,7 @@ bh.warp, bh.real_frame = warp, real_frame
 import dog_hockey as dh  # noqa: E402  (its main() only runs when it is the script itself)
 
 dh.CHI_GOALIE = False            # Piper skates with the others, no stick
+dh.CHI_LID = -1.27               # Piper's open lid for her rounder, wide-open eyes (heads/piper.py r8; was -1.08)
 
 
 def _load(name, rel):
@@ -104,6 +105,8 @@ def _load(name, rel):
 
 cute = _load('cute', 'delivery/cute.py')
 ending = _load('ending', 'delivery/ending.py')
+if cute is not None:
+    cute.LID_OPEN = dh.CHI_LID   # the sneeze's lid keys open to the same wide-open look
 
 smooth, smoother, lerp, clamp, key = bh.smooth, bh.smoother, bh.lerp, bh.clamp, bh.key
 xy, ang, unit, hermite, wrap_pi, lerp_angle = dh.xy, dh.ang, dh.unit, dh.hermite, dh.wrap_pi, dh.lerp_angle
@@ -704,13 +707,15 @@ def animate_faces(gd, ol, chi):
     keys = [(1, CL)] + blink(46, CL) + [(F_P2 - 2, CL), (F_P2 + 1, LW), (F_UP + 2, LW), (F_UP + 6, CL)] + \
         [(sp - 2, CL), (sp + 1, LW), (sp + 16, LW), (sp + 20, CL)]
     if SN is not None:
-        # the sneeze owns her lids from F_SNEEZE - 9 to F_SNEEZE + 11; after it, a pleased half-closed look
+        # the sneeze owns her lids from F_SNEEZE - 9 to F_SNEEZE + 11; after it, bright and wide open again (the old
+        # pleased half-closed look read as droopy on her face), with one blink
         w0, w1 = SN.window
         keys = [k for k in keys if not (w0 <= k[0] <= w1)]
-        keys += [(F_CROSS[0] - 1, CL), (w0 - 1, CL)] + list(SN.lid_keys) + [(w1 + 3, 0.02), (F_END, 0.02)]
+        keys += [(F_CROSS[0] - 1, CL), (w0 - 1, CL)] + list(SN.lid_keys) + [(w1 + 3, CL)] + blink(240, CL) + \
+            [(F_END, CL)]
     else:
         keys += [(F_SNEEZE - 6, CL), (F_SNEEZE - 1, dh.LID_SHUT), (F_SNEEZE + 4, dh.LID_SHUT),
-                 (F_SNEEZE + 8, CL), (F_BLEP + 3, 0.02), (F_END, 0.02)]
+                 (F_SNEEZE + 8, CL), (F_END, CL)]
     lin_keys_all(chi.lids, sorted(keys))
     if chi.blep is not None:
         if cute is not None:
@@ -719,13 +724,15 @@ def animate_faces(gd, ol, chi):
             dh.lin_keys(chi.blep, 'scale', [(1, bh.ZERO), (F_BLEP - 0.5, bh.ZERO), (F_BLEP + 2, (1.1, 1.1, 1.25)),
                                             (F_BLEP + 3.5, bh.ONE), (F_END, bh.ONE)])
     if cute is not None:
-        cute.cross_eyes(chi, cute.cross_keys(F_CROSS[0], F_CROSS[1]))
+        cute.cross_eyes(chi, cute.cross_keys(F_CROSS[0], F_CROSS[1]), inward=math.radians(15.0),
+                        down=math.radians(11.0))      # gentler than cute.py's 21 / 13 deg: a peek at the flake
 
 
 # ----------------------------------------------------------------------------------------------- camera
 T_OFF = Vector((0.0, 0.08, 0.035))      # where the camera aims past the present as it comes in
-CAM_L = dict(lens=(28.0, 33.0, 34.0, 48.0, 30.0), fstop=3.2)
-CAM_P = dict(lens=(20.0, 24.0, 21.0, 36.0, 22.0), fstop=2.8)
+# lens per beat: establishing, chase, group, Piper's moment (r8: wider, head to skates, not a tight face shot), act 5
+CAM_L = dict(lens=(28.0, 33.0, 34.0, 38.0, 30.0), fstop=3.2)
+CAM_P = dict(lens=(20.0, 24.0, 21.0, 30.0, 22.0), fstop=2.8)
 
 
 def look_quat(C, T, up=Vector((0, 0, 1))):
@@ -930,6 +937,83 @@ def build_present(M):
 
 
 # ----------------------------------------------------------------------------------------------- main
+# ----------------------------------------------------------------------------------------------- catchlights
+# The commercial look: every cornea gets two soft highlights, as if a light sat just above and left of the lens (and a
+# small one low right), so the eyes sparkle whichever way a dog faces the camera. Built from the direction back to the
+# camera and world up (no shot with dogs in it looks straight down), for camera rays only, so nothing else is lit.
+SPARKLE = ((0.46, -0.34, 13.0, 7.0, 1.0),        # (up, right, outer deg, inner deg, weight), in reflection space
+           (-0.24, 0.30, 5.0, 2.4, 0.6))
+SPARKLE_GAIN = 7.0
+
+
+def add_catchlights():
+    done = []
+    for m in bpy.data.materials:
+        if not m.use_nodes or 'cornea' not in m.name.lower():
+            continue
+        nt = m.node_tree
+        outs = [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL']
+        out = next((n for n in outs if n.is_active_output), outs[0] if outs else None)
+        if out is None or not out.inputs['Surface'].is_linked:
+            continue
+        src = out.inputs['Surface'].links[0].from_socket
+        new, link = nt.nodes.new, nt.links.new
+
+        def vm(op, a, b=None, scale=None):
+            n = new('ShaderNodeVectorMath')
+            n.operation = op
+            for i, s in enumerate((a, b)):
+                if s is None:
+                    continue
+                if isinstance(s, tuple):
+                    n.inputs[i].default_value = s
+                else:
+                    link(s, n.inputs[i])
+            if scale is not None:
+                if isinstance(scale, float):
+                    n.inputs['Scale'].default_value = scale
+                else:
+                    link(scale, n.inputs['Scale'])
+            return n.outputs['Value'] if op == 'DOT_PRODUCT' else n.outputs['Vector']
+
+        def fm(op, a, b):
+            n = new('ShaderNodeMath')
+            n.operation = op
+            for i, s in enumerate((a, b)):
+                if isinstance(s, float):
+                    n.inputs[i].default_value = s
+                else:
+                    link(s, n.inputs[i])
+            return n.outputs[0]
+
+        geo = new('ShaderNodeNewGeometry')
+        N, I = geo.outputs['Normal'], geo.outputs['Incoming']           # I: toward the camera
+        R = vm('SUBTRACT', vm('SCALE', N, scale=fm('MULTIPLY', vm('DOT_PRODUCT', N, I), 2.0)), I)
+        up = (0.0, 0.0, 1.0)
+        U = vm('NORMALIZE', vm('SUBTRACT', up, vm('SCALE', I, scale=vm('DOT_PRODUCT', I, up))))
+        RT = vm('NORMALIZE', vm('CROSS_PRODUCT', up, I))                  # the camera's right, seen from the eye
+        total = None
+        for a, b, outer, inner, w in SPARKLE:
+            L = vm('NORMALIZE', vm('ADD', vm('ADD', I, vm('SCALE', U, scale=a)), vm('SCALE', RT, scale=b)))
+            mr = new('ShaderNodeMapRange')
+            mr.interpolation_type = 'SMOOTHSTEP'
+            mr.inputs['From Min'].default_value = math.cos(math.radians(outer))
+            mr.inputs['From Max'].default_value = math.cos(math.radians(inner))
+            mr.inputs['To Max'].default_value = w
+            link(vm('DOT_PRODUCT', R, L), mr.inputs['Value'])
+            total = mr.outputs['Result'] if total is None else fm('ADD', total, mr.outputs['Result'])
+        cam = new('ShaderNodeLightPath').outputs['Is Camera Ray']
+        em = new('ShaderNodeEmission')
+        em.inputs['Color'].default_value = (1.0, 0.97, 0.92, 1.0)
+        link(fm('MULTIPLY', fm('MULTIPLY', total, cam), SPARKLE_GAIN), em.inputs['Strength'])
+        add = new('ShaderNodeAddShader')
+        link(src, add.inputs[0])
+        link(em.outputs[0], add.inputs[1])
+        link(add.outputs[0], out.inputs['Surface'])
+        done.append(m.name)
+    print(f'[dd] catchlights in {done}', flush=True)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     M = bh.make_materials()
@@ -941,6 +1025,8 @@ def main():
     if A.get('collide', '1') == '1':
         for d in (gd, ol):
             dh.collide_ear_hair(d)
+    if A.get('sparkle', '1') == '1':
+        add_catchlights()
     gift, gift_info = build_present(M)
     global SN
     if cute is not None:                 # before Piper's frames: the sneeze's offsets and lids, and the snowflake

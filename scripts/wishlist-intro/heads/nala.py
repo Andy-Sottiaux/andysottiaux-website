@@ -351,7 +351,7 @@ def mat_eye_inner(name):
     nt.links.new(_math(nt, 'MULTIPLY', ang, 9.0), cv.inputs[0])
     nt.links.new(_math(nt, 'MULTIPLY', rho, 2.5), cv.inputs[1])
     fib = _noise(nt, cv.outputs[0], 3.0, 4.0, 0.62)
-    iris_a, iris_b = _hexlin('#160e09'), _hexlin('#3a2416')            # very dark brown, nearly black
+    iris_a, iris_b = _hexlin('#1c120b'), _hexlin('#4a2e1b')            # very dark brown (r8: a touch warmer)
     iris = _mixc(nt, _math(nt, 'POWER', fib.outputs['Fac'], 1.6), iris_a, iris_b)
     # darker collarette near the pupil and a dark limbal ring
     def band(lo, hi, inv=False):
@@ -366,8 +366,8 @@ def mat_eye_inner(name):
         return mr.outputs['Result']
     iris = _mixc(nt, _math(nt, 'MULTIPLY', band(0.36, 0.46, True), 0.5), iris, _hexlin('#120b08'))
     col = _mixc(nt, band(0.70, 0.79), iris, _hexlin('#0e0907'))            # limbal ring
-    col = _mixc(nt, band(0.80, 0.86), col, _hexlin('#6e5a4c'))              # sclera (brownish)
-    pupil = _mixc(nt, band(0.0, 0.30, True), _hexlin('#17181b'), _hexlin('#2b2d30'))   # a little senior haze, not blue
+    col = _mixc(nt, band(0.80, 0.86), col, _hexlin('#2a1d16'))              # sclera: dark (r8; was brownish #6e5a4c)
+    pupil = _mixc(nt, band(0.0, 0.30, True), _hexlin('#0b0b0c'), _hexlin('#111113'))   # r8: clear dark pupil, no haze
     col = _mixc(nt, band(0.32, 0.37, True), col, pupil)
     col = _mixc(nt, _math(nt, 'SUBTRACT', 1.0, front), col, _hexlin('#3a2c24'))
     p = _principled(nt, {'Roughness': 0.35, 'Specular IOR Level': 0.3, 'Subsurface Weight': 0.0})

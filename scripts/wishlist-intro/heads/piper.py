@@ -41,16 +41,18 @@ R_E = 0.0185                                       # eyeball radius: big, round,
 EYE_K = R_E / 0.0170                               # (sizes first tuned for a 17 mm eye)
 EYE_C = (0.0525, -0.0845, 0.0100)                  # +X eye centre; the -X eye mirrors it
 EYE_F = (0.33, -0.93, 0.13)                        # +X eye's forward axis
-U0, L0 = math.radians(36.0), math.radians(40.0)    # skin opening above / below the eye axis (the brow skin still
-                                                   # covers the top of the iris: her soft senior look)
+U0, L0 = math.radians(46.0), math.radians(46.0)    # skin opening above / below the eye axis (r8, the cute pass
+                                                   # for Special delivery: round, wide-open eyes; was 36 / 40, a
+                                                   # hooded senior look that read as sleepy and sad close up)
 BETA_C = math.radians(60.0)                        # the corners (canthi), measured from the eye's vertical plane
 TILT = math.radians(10.0)                           # outer corner a little higher than the inner one
 MOUND = 0.0021                                     # skin cover over the eyeball before the opening is cut
 LID_DELTA = math.radians(16.0)                     # lid edge, lid space: upper border - U0 - LID_DELTA
 LID_RI, LID_RO = R_E + 0.00045, R_E + 0.00105      # lid shell radii (the cornea stays inside R_E + 0.00035)
 LID_SPAN = math.radians(170.0)
-LID_REST = -1.08
-TH_I, TH_P = math.radians(46.0), math.radians(22.0)   # iris and pupil angular radii on the eyeball
+LID_REST = -1.27                                   # open: the lid edge parked ~10 deg above the opening (r8; was -1.08)
+TH_I, TH_P = math.radians(57.0), math.radians(33.0)   # iris and pupil angular radii on the eyeball (r8: the dark iris
+                                                      # fills the opening, so no white shows; was 46 / 22)
 
 # ---- ears: tall pointed triangles standing up and out (photos: tips ~1.3-1.5 inter-eye above the eye line)
 EAR_L, EAR_W = 0.136, 0.094                       # broad-based, straight-edged triangles
@@ -587,14 +589,15 @@ def mat_iris(bh, name, haze_col='#4a5262', haze_r=1.0):
     blot.inputs['Scale'].default_value = 140.0
     blot.inputs['Detail'].default_value = 3.0
     nt.links.new(tc.outputs['Object'], blot.inputs['Vector'])
-    # amber-brown, not red, under the warm lights (r7: a little darker and browner)
-    deep, mid, gold = srgb('#3f2a1c'), srgb('#5f4530'), srgb('#80643f')
+    # amber-brown, not red, under the warm lights (r7: a little darker and browner; r8: darker again, so the big iris
+    # reads as a glossy dark eye with a warm ring)
+    deep, mid, gold = srgb('#2c1d13'), srgb('#46301f'), srgb('#6a5032')
     col = bh.mix_color(nt, _maprange(nt, fib.outputs['Fac'], 0.35, 0.68), deep, mid)
     col = bh.mix_color(nt, bh.math_node(nt, 'MULTIPLY', _maprange(nt, r, 0.75, 0.40), 0.8), col, gold)
     col = bh.mix_color(nt, bh.math_node(nt, 'MULTIPLY', _maprange(nt, blot.outputs['Fac'], 0.55, 0.75), 0.35), col,
                        srgb('#977650'))
     col = bh.mix_color(nt, bh.math_node(nt, 'MULTIPLY', _maprange(nt, r, 0.82, 0.98), 0.75), col, srgb('#2e1a10'))
-    col = bh.mix_color(nt, _maprange(nt, r, 0.99, 1.04), col, srgb('#b89a8c'))              # sclera (hidden)
+    col = bh.mix_color(nt, _maprange(nt, r, 0.99, 1.04), col, srgb('#24160f'))              # sclera: dark (r8)
     pr = TH_P / TH_I
     haze = bh.mix_color(nt, _maprange(nt, r, pr * 0.95 * haze_r, 0.0), srgb('#121418'), srgb(haze_col))
     col = bh.mix_color(nt, _maprange(nt, r, pr + 0.02, pr - 0.03), col, haze)               # pupil
@@ -890,7 +893,7 @@ def build_eye(tag, sx, head, mats):
     med = -BETA_C * sx * 0.86                     # inner corner (toward the nose), sitting low on the lower rim
     a_c = float(-TILT * 0.93) - math.radians(14.0)
     p_c = Vector(sph(np.array(med), np.array(a_c), np.array(R_E + 0.0012)).tolist())
-    big = 4.0 if sx < 0 else 2.7                  # her swollen pink inner corners: the right eye's (-X) is the bigger
+    big = 1.3                                     # r8: small, neat inner corners (were her swollen 4.0 / 2.7)
     car = bpy.data.meshes.new(f'{tag}_caruncle{sx}')
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)
@@ -1179,13 +1182,15 @@ def build_head(tag, M, neck, bh):
     sc = Sculpt()
     mats = dict(
         skin=mat_skin(bh, tag + '_Skin', darken=0.8 if fur_on else 1.0),
-        iris=mat_iris(bh, tag + '_Iris'),                                      # +X (her left): the cloudy lens
-        iris_r=mat_iris(bh, tag + '_IrisR', haze_col='#23262b', haze_r=0.6),    # -X: darker, a faint haze
-        cornea=mat_cornea(bh, tag + '_Cornea'),
+        # r8: clear, dark pupils in both eyes (her cloudy senior lens read as sickly close up); the catchlights are
+        # added by the film (dog_delivery.add_catchlights), so the cornea's own key-light glint is off
+        iris=mat_iris(bh, tag + '_Iris', haze_col='#121418'),
+        iris_r=mat_iris(bh, tag + '_IrisR', haze_col='#121418'),
+        cornea=mat_cornea(bh, tag + '_Cornea', catch=0.0),
         nose=mat_nose(bh, tag + '_Nose'),
-        rim=mat_simple(bh, tag + '_LidRim', srgb('#9a625c'), rough=0.3, coat=0.5, sss=0.2),
+        rim=mat_simple(bh, tag + '_LidRim', srgb('#3b2722'), rough=0.3, coat=0.5, sss=0.2),      # r8: dark, not red
         tear=mat_simple(bh, tag + '_Tear', (1, 1, 1, 1), rough=0.02, trans=1.0, ior=1.33),
-        caruncle=mat_simple(bh, tag + '_Caruncle', srgb('#e07a76'), rough=0.25, coat=0.6, sss=0.3),
+        caruncle=mat_simple(bh, tag + '_Caruncle', srgb('#a8605c'), rough=0.25, coat=0.6, sss=0.3),
         lip=mat_simple(bh, tag + '_LipLine', LIP_DARK, rough=0.42),
         tongue=mat_simple(bh, tag + '_Tongue', srgb('#e58a96'), rough=0.28, coat=0.5, sss=0.3),
         ear_out=mat_skin(bh, tag + '_EarOut', sss=0.12, darken=0.85 if fur_on else 1.0),

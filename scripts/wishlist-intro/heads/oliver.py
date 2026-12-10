@@ -68,11 +68,11 @@ DEF = dict(
     eye_depth=0.0094,    # eye centre below the skin along the gaze
     er=0.0170,           # eyeball radius
     ri=0.0114,           # iris radius
-    rp=0.0056,           # pupil radius: about half the iris, as in the photos (a wide warm-brown band shows)
+    rp=0.0068,           # pupil radius (r8, the cute pass: bigger and darker eyes; was 0.0056, half the iris)
     open_w=0.0106,       # lid opening half width / half height
     open_h=0.0103,
-    hood=0.84,           # upper half of the opening relative to the lower: the upper lid covers the top of the
-                         # iris a little, a soft hooded look, not a stare
+    hood=1.0,            # upper half of the opening relative to the lower (r8: round and open; was 0.84, a hooded
+                         # look that read as heavy-lidded close up). The opening stays inside the iris: no white shows
     fur=1.0,             # 0 renders the bare sculpt
     catch=110.0,         # catchlight card emission
     dens=1.0,            # fur density factor
@@ -403,7 +403,7 @@ def mat_sclera(tag):
     back = sb.ramp(y, -0.0116, -0.0088)
     col = sb.mix(back, srgb('#120c09'), srgb('#7d7069'))
     vein = sb.ramp(sb.noise(co, 700.0, 4.0, dist=1.5), 0.6, 0.75)
-    col = sb.mix(sb.math('MULTIPLY', vein, 0.3), col, srgb('#7a2a22'))
+    col = sb.mix(sb.math('MULTIPLY', vein, 0.0), col, srgb('#7a2a22'))      # r8: no red veins (read as a red ring)
     p = principled(sb, base=col, rough=0.08, spec=0.6, coat=1.0, coat_rough=0.03, sss=0.2,
                    sss_r=(1.0, 0.5, 0.4), sss_s=0.002)
     sb.L.new(p.outputs['BSDF'], out.inputs['Surface'])
@@ -424,7 +424,7 @@ def mat_iris(tag, P):
     crypt = sb.ramp(sb.voronoi(sb.comb(sb.math('MULTIPLY', sb.sep(ang_v)[0], 5.0),
                                        sb.math('MULTIPLY', sb.sep(ang_v)[1], 5.0), sb.math('MULTIPLY', r, 3.0)),
                                2.5), 0.05, 0.22, 1.0, 0.0)
-    col = sb.mix(sb.ramp(fib, 0.35, 0.68), srgb('#3e2b1d'), srgb('#5a3e29'))
+    col = sb.mix(sb.ramp(fib, 0.35, 0.68), srgb('#33231a'), srgb('#4c3424'))      # r8: a shade darker, less orange
     col = sb.mix(sb.math('MULTIPLY', crypt, 0.25), col, srgb('#281a11'))
     rr = P['rp'] / P['ri']                                                              # collarette just outside the pupil
     gold = sb.math('MULTIPLY', sb.ramp(r, rr, rr + 0.06), sb.ramp(r, rr + 0.12, rr + 0.24, 1.0, 0.0))
