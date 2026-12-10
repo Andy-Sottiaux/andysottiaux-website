@@ -3,36 +3,102 @@ import { expect, test } from '@playwright/test'
 import { WISHLIST } from '../content/wishlist'
 import { mockPortfolioNetwork } from './support/mockPortfolioNetwork'
 
-// Every other test starts with the note already seen (playwright.config.ts).
+// Every other test starts with the invitation seen and its corner note closed (playwright.config.ts).
 test.use({ storageState: { cookies: [], origins: [] } })
 
-const NOTE = 'My Christmas list is up'
+const INVITE = 'Something’s waiting under the tree'
+const DOCK = 'Christmas list'
 
-test('a first visit to the homepage shows the Christmas list note once', async ({ page }) => {
-  test.skip(Date.now() > Date.parse(WISHLIST.popupUntil), 'The note is over for this year.')
+test.beforeEach(() => {
+  test.skip(Date.now() > Date.parse(WISHLIST.popupUntil), 'The invitation is over for this year.')
+})
+
+test('a first visit is invited to the list; Maybe later tucks it into the corner for later visits', async ({
+  page,
+}) => {
   await mockPortfolioNetwork(page)
   await page.goto('/')
 
-  const note = page.getByRole('dialog', { name: NOTE })
-  await expect(note).toBeVisible()
-  await expect(note.getByRole('link', { name: 'See the list' })).toHaveAttribute('href', '/wishlist')
+  const invite = page.getByRole('dialog', { name: INVITE })
+  await expect(invite).toBeVisible()
+  const unwrap = invite.getByRole('link', { name: 'Unwrap it' })
+  await expect(unwrap).toHaveAttribute('href', '/wishlist')
+  await expect(unwrap).toBeFocused()
+  // Let the drop-in settle before the accessibility scan reads colors.
+  await page.waitForTimeout(1_400)
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([])
 
-  await note.getByRole('button', { name: 'Not now' }).click()
-  await expect(note).toBeHidden()
+  await invite.getByRole('button', { name: 'Maybe later' }).click()
+  await expect(invite).toBeHidden()
+  const dock = page.getByRole('complementary', { name: DOCK })
+  await expect(dock).toBeVisible()
+  await expect(dock.getByRole('link', { name: 'Unwrap it' })).toHaveAttribute('href', '/wishlist')
+
+  // A later visit: no invitation, just the corner note, until it's closed.
+  await page.reload()
+  await expect(page.getByRole('complementary', { name: DOCK })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: INVITE })).toHaveCount(0)
+  await page.getByRole('complementary', { name: DOCK }).getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('complementary', { name: DOCK })).toBeHidden()
 
   await page.reload()
   await page.waitForTimeout(2_000)
-  await expect(page.getByRole('dialog', { name: NOTE })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: INVITE })).toHaveCount(0)
+  await expect(page.getByRole('complementary', { name: DOCK })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Christmas list' })).toHaveAttribute('href', '/wishlist')
 })
 
-test('the note closes with Escape', async ({ page }) => {
-  test.skip(Date.now() > Date.parse(WISHLIST.popupUntil), 'The note is over for this year.')
+test('the invitation closes with Escape and keeps keyboard focus inside while open', async ({ page }) => {
   await mockPortfolioNetwork(page)
   await page.goto('/')
-  const note = page.getByRole('dialog', { name: NOTE })
-  await expect(note).toBeVisible()
+  const invite = page.getByRole('dialog', { name: INVITE })
+  await expect(invite).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(invite.getByRole('button', { name: 'Maybe later' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(invite.getByRole('link', { name: 'Unwrap it' })).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(note).toBeHidden()
+  await expect(invite).toBeHidden()
+  await expect(page.getByRole('complementary', { name: DOCK })).toBeVisible()
+})
+
+test('Unwrap it opens the list, where the hockey intro plays', async ({ page }) => {
+  await mockPortfolioNetwork(page)
+  await page.goto('/')
+  const invite = page.getByRole('dialog', { name: INVITE })
+  await expect(invite).toBeVisible()
+  await invite.getByRole('link', { name: 'Unwrap it' }).click()
+  await page.waitForURL('**/wishlist')
+  await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'play')
+  await page.getByRole('button', { name: 'Skip intro' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: WISHLIST.title })).toBeVisible()
+})
+
+test('with reduced motion, Unwrap it goes straight to the list', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    await mockPortfolioNetwork(page)
+    await page.goto('/')
+    const invite = page.getByRole('dialog', { name: INVITE })
+    await expect(invite).toBeVisible()
+    await invite.getByRole('link', { name: 'Unwrap it' }).click()
+    await page.waitForURL('**/wishlist')
+    await expect(page.getByRole('heading', { level: 1, name: WISHLIST.title })).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
+test('the homepage button plays the intro too', async ({ page }) => {
+  await mockPortfolioNetwork(page)
+  await page.addInitScript(() => {
+    window.localStorage.setItem('wishlist:christmas-2026:popup-seen', '1')
+    window.localStorage.setItem('wishlist:christmas-2026:dock-hidden', '1')
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Christmas list' }).click()
+  await page.waitForURL('**/wishlist')
+  await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'play')
+  await expect(page.locator('video')).toHaveAttribute('data-ready', 'true')
 })
