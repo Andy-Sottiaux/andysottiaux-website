@@ -207,10 +207,9 @@ export default function FieldHealthCard({
   const online = digest != null && digest.ok && !stale
   const lastOk = lastOkRef.current
   const displayStale = stale || (!digest && Boolean(lastOk))
-  // Degraded = critical-subsystems healthy but at least one informational
-  // service is down (detector / recorder, etc.). UI shows green dot but
-  // notes the names below.
-  const degraded = online && (digest.servicesDown.length > 0 || ['watch', 'degraded'].includes(digest.system?.performance?.status ?? ''))
+  // A few services down (detector, recorder and so on) is normal and reads as
+  // online. Only flag the board when most of its services are down.
+  const degraded = online && digest.servicesTotal > 0 && digest.servicesDown.length > digest.servicesTotal / 2
   const sys = digest?.system ?? lastOk?.system
 
   const onlineHeadline = palette.headlineGradient
