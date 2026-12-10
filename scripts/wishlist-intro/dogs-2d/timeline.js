@@ -58,6 +58,27 @@ const ramp = (u, t0) => 0.15 + 0.85 * ease.inOut(invLerp(t0, t0 + 5, u))
 const pushShape = (t, list) => list.reduce((a, [p0, p1]) => a + bump(t, p0, p1), 0)
 const strideOf = (t, list) => list.reduce((a, [p0, p1]) => a + 0.5 * invLerp(p0, p1, t), 0)
 const amtOf = (t, list) => clamp(list.reduce((a, [p0, p1]) => a + seg(t, p0 - 1, p0 + 2) - seg(t, p1 - 1, p1 + 4), 0))
+/** A slow weight shift for moving holds: a sine of amp over period frames, faded in and out over [a, b]. */
+const shift = (t, a, b, amp, period, off = 0) => amp * Math.sin((TAU * (t - a + off)) / period) * seg(t, a, a + 8) * (1 - seg(t, b - 8, b))
+
+// From frame 134 on (the arrival beside Piper to the send-off) the looks are driven by attention, never the lens:
+// each key is [frame, turn, lookX, lookY]. The head turn reads the look (three-quarter turns of 0.45 to 0.8 toward the
+// subject), and the eyes lead the head by 2.5 frames (STYLE 4, Eyes). The first key is the pose the earlier
+// choreography arrives with on frame 134, so the hand-over is seamless.
+const LATE = 134
+/** The upper lids lower as a spaniel looks down (lookY past 0.25): on these solid eyes that is what reads as looking
+ *  down at something, rather than out at the viewer. */
+const downLid = (lookY, k = 0.4) => k * clamp((lookY - 0.25) / 0.45)
+/** A small head roll toward what a dog looks down at (turn gives the side), so the face points where it looks. */
+const pitch = (turn, lookY) => 0.07 * Math.sign(turn) * clamp(Math.abs(turn) / 0.5) * clamp(lookY / 0.6)
+function attend(list, t, lead = 2.5) {
+  const sh = (i) => (list[i][0] - (i === 0 ? 0 : lead))
+  return {
+    turn: keys(list.map(([f, v]) => [f, v]), t),
+    lookX: keys(list.map((k, i) => [sh(i), k[2]]), t),
+    lookY: keys(list.map((k, i) => [sh(i), k[3]]), t),
+  }
+}
 
 /** 0..1 progress of a move over [t0, t1] whose speed follows v(t) >= 0 (a fixed midpoint grid, so it is smooth and
  *  identical for every caller). */
@@ -131,7 +152,16 @@ function nalaXZ(t) {
   const e = seg(t, 252, 258)
   return { x: lerp(NALA_X, NALA_X + 0.07, e), z: lerp(LANE, 2.1, e) }
 }
+// Nala's attention from frame 134: Piper and the present on the arrival, a warm squint back at Piper, the flake (up
+// and to her right) all the way down to Piper's nose, Piper through the sneeze, then the present for the send-off.
+const N_LOOK = [
+  [134, 0.157, 0.6, 0], [142, 0.72, 0.55, 0.45], [156, 0.74, 0.5, 0.5], [162, 0.74, 0.45, 0.65], [168, 0.74, 0.5, 0.45],
+  [184, 0.72, 0.5, 0.42], [189, 0.45, 0.3, -0.65], [196, 0.4, 0.35, -0.75], [202, 0.5, 0.4, -0.15],
+  [208, 0.74, 0.5, 0.45], [229, 0.8, 0.55, 0.5], [234, 0.64, 0.45, 0.35], [242, 0.68, 0.4, 0.35], [250, 0.72, 0.5, 0.6],
+  [256, 0.64, 0.4, 0.88], [264, 0.58, 0.35, 0.88], [268, 0.45, 0.35, 0.62], [271, 0.22, 0.2, 0.35], [274, 0.15, 0.1, 0.25],
+]
 function nalaBase(t) {
+  const late = t >= LATE
   const { x, z } = nalaXZ(t)
   const vx = (nalaXZ(t + 0.5).x - nalaXZ(t - 0.5).x) * 30
   const dir = clamp(vx / 1.6, -1, 1) * (1 - seg(t, 150, 156))
@@ -142,40 +172,58 @@ function nalaBase(t) {
   lean -= 0.12 * (seg(t, 150, 156) - seg(t, 157, 166, ease.outBack)) // snowplow: lean back
   // pass one wobble: two clear swings at 2 Hz with her paws out, then the relieved blink on 74
   lean += keys([[59, 0], [62, 0.13, ease.out], [65.5, -0.13], [69.5, 0.1], [73, -0.05], [77, 0, ease.outBack]], t)
-  lean += 0.06 * (seg(t, 204, 214) - seg(t, 244, 254)) // lean in toward Piper, curious
   lean += -0.05 * seg(t, 50, 56) + 0.05 * seg(t, 56, 58, ease.out) - 0.05 * seg(t, 58, 64) // pass weight shift
+  // she leans in toward Piper as the flake lands and further as the sneeze builds, flinches back on the "choo"
+  // (anticipation, then the take), and comes upright again laughing
+  lean += 0.05 * seg(t, 206, 214) + 0.06 * seg(t, 214, 230) - 0.17 * seg(t, 232, 235, ease.out) + 0.06 * seg(t, 237, 247)
+  lean += shift(t, 166, 206, 0.018, 64) + 0.025 * Math.sin((TAU * (t - 239)) / 12) * bump(t, 239, 251) // weight shift; laugh
   lean += 0.08 * (seg(t, 254, 259) - seg(t, 266, 274)) // the send-off: lean in over the present
   let stickAngle = 0
   for (const tp of N_TAPS) stickAngle += keys([[tp - 4, 0], [tp - 1, -0.16], [tp + 1, 0.1, ease.out], [tp + 5, 0]], t)
   stickAngle += keys([[50, 0], [56, -0.45], [58, 0.35, ease.out], [68, 0.06, ease.out], [80, 0]], t)
   stickAngle += keys([[254, 0], [255.5, -0.1], [256.5, 0.03, ease.out], [258, -0.08], [259, 0.03, ease.out]], t)
   stickAngle += keys([[259, 0], [264, -0.42], [266, 0.26, ease.out], [276, 0.05, ease.out]], t)
-  const tilt = keys([[168, 0], [171, -0.05], [182, 0.3, ease.outBack], [204, 0.3], [214, 0]], t)
+  // head tilts on her own side (+): a warm one back at Piper, the curious one up at the flake, in toward Piper for the
+  // sneeze, a pull back on the flinch and while she laughs, a happy one for the goodbye
+  const tilt = keys([[164, 0], [167, -0.03], [177, 0.14, ease.outBack], [184, 0.12], [188, 0.07], [198, 0.3, ease.outBack],
+    [204, 0.27], [212, 0.12], [229, 0.17], [233.5, -0.06, ease.out], [241, -0.1], [250, -0.03], [262, 0], [266, 0],
+    [271, 0.16, ease.outBack], [276, 0.18]], t)
+  const att = attend(N_LOOK, t)
   const headTilt = -0.5 * lean + tilt + 0.12 * (seg(t, 254, 259) - seg(t, 266, 272)) - 0.05 * seg(t, 50, 56) * (1 - seg(t, 57, 62))
-  const turn = keys([[30, 0.1], [50, 0.3], [74, 0.3], [84, 0.15], [118, 0.2], [140, 0.15], [156, 0], [204, 0], [214, 0.25], [246, 0.2], [256, 0.3]], t)
+    + (late ? pitch(att.turn, att.lookY) : 0)
+  const turn = late ? att.turn : keys([[30, 0.1], [50, 0.3], [74, 0.3], [84, 0.15], [118, 0.2], [140, 0.15]], t)
   const happy = Math.max(
     0.3 * (seg(t, 50, 54) - seg(t, 57, 60)),
     0.35 * (seg(t, 76, 82) - seg(t, 96, 104)),
-    0.25 * (seg(t, 182, 188) - seg(t, 200, 206)),
-    0.7 * (seg(t, 236, 240) - seg(t, 250, 256)),
-    seg(t, 266, 270, ease.outBack),
+    0.48 * (seg(t, 168, 173) - seg(t, 179, 185)), // a warm squint back at Piper's proud look
+    late ? 0.3 * clamp((att.lookY - 0.3) / 0.3) * (1 - seg(t, 266, 268)) : 0, // soft, fond eyes on a look down
+    seg(t, 235, 238, ease.out) - seg(t, 249, 254), // the laugh (straight out of the flinch blink)
+    seg(t, 266, 270, ease.outBack), // the putt's follow-through into the goodbye
   )
-  const flake = flakeLook(t, 186)
-  const lookX = keys([[30, 0.4], [56, 0.6], [74, 0.5], [90, 0.8], [134, 0.6], [156, 0], [204, 0], [212, 0.5], [244, 0.3], [250, 0.4], [256, 0.2]], t)
-    * (1 - flake.w) + flake.x * flake.w + darts(t, [[110, -0.3], [196, 0], [226, 0.25]])
-  const lookY = lerp(keys([[250, 0], [254, 0.45], [264, 0.35], [268, 0]], t), flake.y, flake.w)
-  const notice = seg(t, 166, 170, ease.outBack)
-  const earUp = 0.5 * (seg(t, 60, 63) - seg(t, 72, 80)) + 0.25 * notice * (1 - seg(t, 214, 224)) + 0.3 * (seg(t, 228, 232) - seg(t, 240, 248))
-  const bob = 0.02 * bump(t, 156, 161) + 0.008 * bump(t, 161, 165) + 0.015 * bump(t, 166, 171) + 0.02 * bump(t, 268, 272) + 0.008 * bump(t, 272, 275)
+  const lookX = (late ? att.lookX : keys([[30, 0.4], [56, 0.6], [74, 0.5], [90, 0.8], [134, 0.6]], t))
+    + darts(t, [[110, -0.3], [216, 0.12]])
+  const lookY = late ? att.lookY : 0
+  const earUp = 0.5 * (seg(t, 60, 63) - seg(t, 72, 80)) + 0.3 * (seg(t, 186, 190, ease.outBack) - seg(t, 204, 212))
+    + 0.12 * (seg(t, 214, 226) - seg(t, 232, 234)) + 0.55 * (seg(t, 232, 234.5, ease.out) - seg(t, 237, 248))
+    + 0.15 * (seg(t, 239, 243) - seg(t, 250, 256)) + 0.3 * seg(t, 266, 271)
+  // brows: up with curiosity at the flake and as the sneeze builds (from 134 on; before that the module's default)
+  const lateBrow = 0.55 * (seg(t, 186, 190) - seg(t, 202, 208)) + 0.45 * (seg(t, 214, 222) - seg(t, 231, 234)) + 0.4 * earUp
+  const brow = t > 60 && t < 72 ? 0.8 : late ? lateBrow : undefined
+  const bob = 0.02 * bump(t, 156, 161) + 0.008 * bump(t, 161, 165) + 0.024 * bump(t, 239, 245) + 0.016 * bump(t, 246, 251)
+    + 0.02 * bump(t, 268, 272) + 0.008 * bump(t, 272, 275)
   const squash = breath(t, 52, 0) * (1 - 0.02 * push) * (1 - 0.09 * bump(t, 155, 158)) * (1 - 0.04 * bump(t, 259, 265))
-  const blink = blinks(t, [[22, 'r'], [74, 'r'], [112, 'r'], [158, 'r'], [190, 'r'], [233, 'q'], [250, 's']])
+    * (1 - 0.05 * bump(t, 232, 236)) * (1 + 0.025 * bump(t, 239, 245) - 0.04 * bump(t, 244.5, 247.5) + 0.02 * bump(t, 246, 251))
+  const blinkList = [[22, 'r'], [74, 'r'], [112, 'r'], [137, 'r'], [158, 'r'], [187, 'r'], [211, 'r'], [231.5, 'r'], [256.5, 'r']]
+  const blink = Math.max(blinks(t, blinkList), late ? downLid(lookY, 0.36) : 0)
   const tongueFlap = 0.4 * bump(t, 56, 64) + 0.5 * bump(t, 156, 164) + 0.4 * bump(t, 266, 276) + 0.3 * bump(t, 233, 240)
-  const excite = keys([[120, 0], [134, 1], [164, 1], [176, 0.3], [236, 0.3], [240, 0.8], [256, 0.4]], t)
+    + 0.35 * bump(t, 240, 245) + 0.25 * bump(t, 246, 251)
+  const excite = keys([[120, 0], [134, 1], [164, 1], [172, 0.6], [186, 0.4], [230, 0.3], [238, 1], [252, 0.8], [258, 0.5], [266, 1]], t)
+  const mouth = t > 61 && t < 70 ? 'o' : (t > 237 && t < 251) || t > 264 ? 'open' : 'smile'
   return {
     wx: x, wz: z, vx, dir, lean, stride, strideAmt: amt, stickAngle, stickSide: 1, headTilt, turn, happy, lookX, lookY,
-    earUp, bob, squash, blink, tongueFlap, excite, arms: 'stick', armsOut: seg(t, 59, 62) - seg(t, 71, 75),
-    mouth: t > 61 && t < 70 ? 'o' : (t > 236 && t < 250) || t > 264 ? 'open' : 'smile', notice,
-    brow: t > 60 && t < 72 ? 0.8 : undefined,
+    earUp, bob, squash, blink, tongueFlap, excite, arms: 'stick', armsOut: seg(t, 59, 62) - seg(t, 71, 75), mouth, brow,
+    // the goodbye: her free paw waves while the stick stays in the other (slow motion, so a slow wave)
+    armsWave: seg(t, 266.5, 270), wave: TAU * (t - 266) / 4.2,
   }
 }
 
@@ -190,7 +238,17 @@ function oliverXZ(t) {
   const B = (a, b, c, d) => (1 - p) ** 3 * a + 3 * (1 - p) ** 2 * p * b + 3 * (1 - p) * p * p * c + p ** 3 * d
   return { x: B(O_SPOT, 1.9, OLIVER_X, OLIVER_X), z: B(LANE, 2.95, 2.95, LANE) }
 }
+// Oliver's attention from frame 134: Piper (to his left) as he carves in, the pat, a grin back at her, the flake (up
+// and to his left), Piper through the sneeze, Nala lining up the present, then the present on its way.
+const O_LOOK = [
+  [134, 0.027, 0.56, 0], [141, -0.72, -0.55, 0.35], [150, -0.76, -0.6, 0.4], [162, -0.76, -0.5, 0.62],
+  [168, -0.78, -0.55, 0.5], [176, -0.78, -0.55, 0.45], [181, -0.78, -0.6, 0.45], [188, -0.72, -0.6, 0.45],
+  [192, -0.5, -0.3, -0.65], [199, -0.46, -0.35, -0.75], [204, -0.55, -0.45, -0.15], [210, -0.76, -0.55, 0.45],
+  [229, -0.8, -0.6, 0.5], [238, -0.72, -0.5, 0.35], [246, -0.7, -0.45, 0.35], [252, -0.74, -0.5, 0.45],
+  [258, -0.8, -0.65, 0.55], [266, -0.8, -0.65, 0.55], [270, -0.38, -0.3, 0.35], [274, -0.25, -0.2, 0.25],
+]
 function oliverBase(t) {
+  const late = t >= LATE
   const { x, z } = oliverXZ(t)
   const a = oliverXZ(t - 0.5)
   const b = oliverXZ(t + 0.5)
@@ -205,7 +263,11 @@ function oliverBase(t) {
   lean += keys([[127, 0.12], [140, 0.1], [146, -0.04], [150, 0.06], [158, 0]], t) * seg(t, 124, 128) // carve round
   lean += wobble(t, 54, 0.05, 2.2, 6) + wobble(t, 150, 0.05, 2.2, 6)
   lean += -0.1 * seg(t, 77, 84) + 0.18 * seg(t, 84, 86, ease.out) - 0.08 * seg(t, 86, 96) // coil and slap
-  lean += -0.06 * (seg(t, 204, 214) - seg(t, 244, 254)) // lean in toward Piper
+  // lean in toward Piper (to his left) as the flake lands and the sneeze builds, flinch back on the "choo", upright
+  // again laughing
+  lean += -0.05 * seg(t, 208, 216) - 0.06 * seg(t, 216, 230) + 0.17 * seg(t, 233, 236, ease.out) - 0.06 * seg(t, 238, 248)
+  lean += shift(t, 160, 208, 0.016, 58, 20) - 0.022 * Math.sin((TAU * (t - 241)) / 12) * bump(t, 241, 254)
+  lean += -0.04 * (seg(t, 156, 164) - seg(t, 184, 190)) // leaning in a little toward Piper through the pat and her proud look
   let stickAngle = 0
   for (const tp of [48, 52]) stickAngle += keys([[tp - 3, 0], [tp - 1, -0.22], [tp + 0.5, 0.05, ease.out], [tp + 3, 0]], t)
   stickAngle += keys([[70, 0], [72, 0.14, ease.out], [75, 0]], t) // cushion
@@ -213,28 +275,41 @@ function oliverBase(t) {
   // the blade stays on his left (away from Piper) through the slap, so the swing sweeps right through the present;
   // it changes hands during the carve round to the line-up
   const stickSide = lerp(-1, 1, seg(t, 124, 140))
-  const tilt = keys([[173, 0], [176, 0.05], [187, -0.33, ease.outBack], [208, -0.33], [216, 0]], t)
+  // head tilts on his own side (-): toward Piper with the grin, the curious one up at the flake, in toward Piper for
+  // the sneeze, back on the flinch and the laugh, a happy one for the goodbye
+  const tilt = keys([[176, 0], [186, -0.14, ease.outBack], [189, -0.13], [193, -0.08], [204, -0.33, ease.outBack],
+    [209, -0.3], [216, -0.14], [229, -0.18], [235.5, 0.06, ease.out], [243, 0.1], [252, 0.03], [258, -0.08],
+    [266, -0.05], [271, -0.2, ease.outBack], [276, -0.2]], t)
   const oops = seg(t, 88, 92, ease.outBack) - seg(t, 100, 106)
+  const att = attend(O_LOOK, t)
   const headTilt = -0.5 * lean + tilt - 0.08 * seg(t, 77, 84) * (1 - seg(t, 84, 88)) - 0.12 * (seg(t, 100, 104) - seg(t, 112, 120))
-  const turn = keys([[36, -0.1], [48, -0.3], [72, -0.3], [74.5, -0.3], [79, 0.3, ease.outBack], [100, 0.3], [120, 0.15], [140, 0], [150, -0.1], [160, 0], [204, 0], [214, -0.25], [246, -0.2]], t)
-  const flake = flakeLook(t, 189)
-  const lookX = keys([[40, -0.5], [70, -0.5], [72, 0.7, ease.out], [88, 0.7], [92, 0.9], [118, 0.6], [140, 0.2], [150, -0.2], [158, 0], [204, 0], [212, -0.5], [244, -0.4], [250, -0.3]], t)
-    * (1 - flake.w) + flake.x * flake.w + darts(t, [[60, 0.3], [128, 0.3], [222, -0.25]])
-  const lookY = flake.y * flake.w + 0.25 * (seg(t, 252, 258) - seg(t, 266, 272))
+    + (late ? pitch(att.turn, att.lookY) : 0)
+  const turn = late ? att.turn : keys([[36, -0.1], [48, -0.3], [72, -0.3], [74.5, -0.3], [79, 0.3, ease.outBack], [100, 0.3], [120, 0.15], [140, 0]], t)
+  const lookX = (late ? att.lookX : keys([[40, -0.5], [70, -0.5], [72, 0.7, ease.out], [88, 0.7], [92, 0.9], [118, 0.6], [140, 0.2]], t))
+    + darts(t, [[60, 0.3], [128, 0.3], [220, -0.15]])
+  const lookY = late ? att.lookY : 0
   // happy is either off or a real squint (0.9 or more): partial values read as ghostly eyes on his black fur
   const happy = Math.max(0.95 * (seg(t, 70, 73) - seg(t, 77, 80)), 0.95 * (seg(t, 100, 104) - seg(t, 112, 118)),
-    0.95 * (seg(t, 237, 241) - seg(t, 250, 256)), seg(t, 262, 268))
-  const earUp = 0.9 * oops + 0.25 * seg(t, 168, 172, ease.outBack) * (1 - seg(t, 214, 224)) + 0.35 * (seg(t, 230, 234) - seg(t, 242, 250))
-  const sink = 0.8 * oops
-  const bob = 0.02 * bump(t, 54, 58) + 0.008 * bump(t, 58, 62) + 0.02 * bump(t, 150, 155) + 0.008 * bump(t, 155, 159) + 0.015 * bump(t, 168, 173)
+    0.95 * (seg(t, 173, 176) - seg(t, 188, 191)), // a grin back at Piper
+    0.95 * seg(t, 235.5, 238)) // the laugh, cheering Nala's putt on, and the goodbye
+  const earUp = 0.9 * oops + 0.25 * (seg(t, 190, 194, ease.outBack) - seg(t, 206, 214)) + 0.12 * (seg(t, 216, 226) - seg(t, 233, 235))
+    + 0.5 * (seg(t, 233, 235.5, ease.out) - seg(t, 238, 248)) + 0.15 * (seg(t, 241, 245) - seg(t, 252, 258)) + 0.3 * seg(t, 266, 271)
+  const sink = 0.8 * oops + 0.32 * (seg(t, 233, 235.5, ease.out) - seg(t, 238, 246))
+  const bob = 0.02 * bump(t, 54, 58) + 0.008 * bump(t, 58, 62) + 0.02 * bump(t, 150, 155) + 0.008 * bump(t, 155, 159)
+    + 0.01 * bump(t, 179, 184) + 0.022 * bump(t, 241, 247) + 0.014 * bump(t, 248, 253) + 0.025 * bump(t, 267, 271) + 0.01 * bump(t, 271, 274)
   const squash = breath(t, 46, 17) * (1 - 0.1 * seg(t, 77, 84) * (1 - seg(t, 84, 86))) * (1 - 0.08 * bump(t, 53, 56)) * (1 - 0.08 * bump(t, 149, 152)) * (1 - 0.06 * oops)
-  const blink = blinks(t, [[46, 'r'], [79, 'r'], [126, 'r'], [152, 'r'], [197, 'r'], [236, 'q'], [258, 'r']])
-  const mouth = t > 72 && t < 88 ? 'grin' : t > 88 && t < 101 ? 'o' : t > 236 && t < 250 ? 'open' : t > 256 ? 'grin' : 'smile'
-  const excite = keys([[122, 0], [136, 1], [164, 1], [176, 0.3], [236, 0.3], [240, 0.8], [256, 0.2]], t)
+    * (1 - 0.06 * bump(t, 233, 237)) * (1 + 0.025 * bump(t, 241, 247) - 0.04 * bump(t, 246.5, 249.5))
+  const blinkList = [[46, 'r'], [79, 'r'], [126, 'r'], [139, 'r'], [152, 'r'], [164.5, 'r'], [190, 'r'], [218, 'r'], [232, 'r']]
+  const blink = Math.max(blinks(t, blinkList), late ? downLid(lookY, 0.42) : 0)
+  const mouth = t > 72 && t < 88 ? 'grin' : t > 88 && t < 101 ? 'o' : t > 173 && t < 190 ? 'grin' : t > 224 && t < 233 ? 'o'
+    : t > 237 && t < 254 ? 'open' : t > 266 ? 'open' : t > 254 ? 'grin' : 'smile'
+  const excite = keys([[122, 0], [136, 1], [164, 1], [174, 0.6], [186, 0.4], [230, 0.3], [240, 1], [254, 0.7], [262, 0.5], [267, 1]], t)
   return {
     wx: x, wz: z, vx, vz, dir, lean, stride, strideAmt: amt, push, stickAngle, stickSide, headTilt, turn, happy, lookX, lookY,
-    earUp, sink, bob, squash, blink, mouth, excite, notice: seg(t, 168, 172, ease.outBack),
-    curl: wobble(t, 54, 1, 2.2, 6) + wobble(t, 150, 1, 2.2, 6) + wobble(t, 236, 0.5, 2.2, 6),
+    earUp, sink, bob, squash, blink, mouth, excite,
+    curl: wobble(t, 54, 1, 2.2, 6) + wobble(t, 150, 1, 2.2, 6) + wobble(t, 234, 0.6, 2.2, 6) + wobble(t, 241, 0.4, 2.2, 6),
+    // the goodbye: his free paw comes up and waves while the lower paw keeps the stick
+    armUp: seg(t, 267, 270.5), wave: TAU * (t - 266) / 3.8 + 1,
   }
 }
 
@@ -262,7 +337,19 @@ function piperXZ(t) {
   const recoil = 0.15 * seg(t, 234, 242, ease.out)
   return { x: lerp(P_XE, PIPER_X, e), z: lerp(zTrap, PIPER_Z, seg(t, 152, 160)) + recoil }
 }
+// Piper's attention from frame 134 (turn here is the head turn she shows; in the slide the module adds 0.3 of its
+// own, which piperBase takes back out): a smug look up at Oliver as he arrives, the pat, a proud look up at Nala and
+// then at Oliver, the flake (up and a little to her left) down to her nose, a glance at laughing Nala, the blep to
+// the camera (the one warm camera look), Nala's putt, then the present on its way.
+const P_LOOK = [
+  [134, 0.5, 0.2, 0], [139, 0.5, 0.55, -0.3], [150, 0.5, 0.55, -0.3], [156, -0.3, -0.45, 0.6], [158, -0.35, -0.5, 0.6],
+  [161, -0.4, -0.5, 0.65], [165, -0.4, -0.5, 0.6], [170, -0.55, -0.6, -0.5], [178, -0.55, -0.6, -0.5],
+  [183, 0.5, 0.6, -0.5], [190, 0.5, 0.6, -0.5], [195, -0.15, -0.3, -0.85], [200, -0.1, -0.2, -0.6], [206, 0, 0, -0.2],
+  [208.5, 0, 0, 0.3], [230, 0, 0, 0.3], [234, 0, 0, 0], [238, -0.6, -0.6, -0.4], [244, -0.55, -0.55, -0.35],
+  [249, 0.04, 0.05, 0], [258, 0.04, 0.05, 0], [262, -0.55, -0.55, 0.55], [267, -0.5, -0.45, 0.5], [270, -0.32, -0.3, 0.45], [274, -0.2, -0.2, 0.3],
+]
 function piperBase(t) {
+  const late = t >= LATE
   const { x, z } = piperXZ(t)
   const vx = (piperXZ(t + 0.5).x - piperXZ(t - 0.5).x) * 30
   const slide = seg(t, 113, 117, ease.in) * (1 - seg(t, 146, 156))
@@ -276,56 +363,69 @@ function piperBase(t) {
   let lean = 0.1 * strideAmt * Math.sin(TAU * stride * 2) * (t < 96 ? 1 : 0.4)
   lean += t > 154 && t < 162 ? 0.12 * Math.sin((TAU * (t - 154)) / 3) * bump(t, 154, 161) : 0 // the shake
   lean += 0.05 * wobble(t, 61, 1, 3.5, 11)
+  lean += shift(t, 166, 204, 0.02, 40, 10) + shift(t, 248, 266, 0.015, 20) // moving holds: a little sway
   const crouch = bump(t, 106, 114) * (t < 111 ? 1 : 0)
   let squash = breath(t, 41, 31)
   squash *= 1 - 0.12 * bump(t, 56, 59) - 0.1 * bump(t, 61, 64) + 0.04 * bump(t, 64, 68) // hop-stop
   squash *= t < 111 ? 1 - 0.18 * seg(t, 106, 111) : t < 113 ? lerp(0.82, 1.15, seg(t, 111, 113, ease.out)) : lerp(1.15, 1, seg(t, 113, 117))
   squash *= 1 - 0.15 * bump(t, 133.5, 137.5) + 0.04 * bump(t, 137, 143)
   squash *= 1 + 0.03 * Math.sin((TAU * (t - 154)) / 3) * bump(t, 154, 161)
-  const bob = 0.05 * bump(t, 58, 61.5) + 0.05 * bump(t, 111, 115) + 0.015 * bump(t, 164, 168) + 0.006 * bump(t, 160, 163)
-  const tilt = keys([[178, 0], [181, -0.05], [192, 0.42, ease.outBack], [200, 0.42], [206, 0]], t)
+  squash *= 1 - 0.06 * bump(t, 265.5, 268) // the goodbye hop's crouch
+  const bob = 0.05 * bump(t, 58, 61.5) + 0.05 * bump(t, 111, 115) + 0.006 * bump(t, 160, 163) + 0.008 * bump(t, 170, 174)
+    + 0.03 * bump(t, 268, 272) + 0.01 * bump(t, 272, 274.5)
+  // her tilt (+, the biggest of the three) goes up at the flake; a small one at Nala, a soft one with the blep, a happy
+  // one for the goodbye. Her head comes back level to meet the flake (200 to 206).
+  const tilt = keys([[164, 0], [170, 0.1, ease.outBack], [178, 0.08], [183, 0], [190, 0], [193, -0.05], [200, 0.33, ease.outBack],
+    [202, 0.31], [207, 0], [236, 0], [241, -0.1, ease.outBack], [245, -0.08], [248, -0.02], [254, 0.2, ease.outBack], [258, 0.18],
+    [263, 0.04], [270, 0.16, ease.outBack], [276, 0.16]], t)
   const headTilt = -0.4 * lean + tilt
-  const turn = keys([[30, -0.15], [58, -0.2], [64, -0.3], [76, -0.2], [86, -0.15], [92, -0.3], [96, 0.4, ease.outBack], [146, 0.3], [156, 0], [204, 0]], t)
-  const flake = flakeLook(t, 192)
-  const lookX = keys([[30, -0.4], [60, -0.6], [72, -0.6], [80, -0.4], [88, -0.2], [91, 0.6, ease.out], [96, 0.8], [124, 0.5], [134, 0.2], [137, 0]], t)
-    * (1 - flake.w) + flake.x * flake.w + darts(t, [[66, 0.3], [150, -0.3], [170, 0.25]])
-  const lookY = flake.y * flake.w * (1 - seg(t, 207, 209)) + 0.3 * seg(t, 207, 209) * (1 - seg(t, 230, 234)) + 0.25 * bump(t, 160, 165)
+  // the turn she shows: before frame 134 the slide's own 0.3 is clamped at 0.5 as it always was
+  const tOld = keys([[30, -0.15], [58, -0.2], [64, -0.3], [76, -0.2], [86, -0.15], [92, -0.3], [96, 0.4, ease.outBack], [146, 0.3]], t)
+  const sd = slide * (dir < 0 ? -1 : 1) * 0.3
+  const att = attend(P_LOOK, t)
+  const turn = late ? att.turn - sd : clamp(tOld + sd, -0.5, 0.5) - sd
+  const lookX = (late ? att.lookX : keys([[30, -0.4], [60, -0.6], [72, -0.6], [80, -0.4], [88, -0.2], [91, 0.6, ease.out], [96, 0.8], [124, 0.5], [134, 0.2]], t))
+    + darts(t, [[66, 0.3]])
+  const lookY = late ? att.lookY * (1 - seg(t, 230, 234) * (1 - seg(t, 235, 239))) : 0
   const snowNose = seg(t, 206, 208, ease.out) * (1 - seg(t, 232.5, 233.5))
   const cross = seg(t, 208, 214) * (1 - seg(t, 231, 233))
   const sneeze = keys([[212, 0], [218, 0.28, ease.out], [220, 0.28], [222, 0.22], [229, 0.55], [232, 0.55], [234, 0.7, ease.out], [244, 1, ease.out]], t) * (t < 246 ? 1 : 0)
   // the blep pops out and holds; one mlem (in 3, hold 4, out 3) once it has landed
   const blep = seg(t, 248, 252, ease.outBack) - 0.75 * (seg(t, 256, 259) - seg(t, 263, 266, ease.outBack))
-  const notice = seg(t, 164, 168, ease.outBack)
   const earUp = 0.4 * (seg(t, 60, 64) - seg(t, 100, 106)) + 0.25 * bump(t, 88, 96) - 0.3 * bump(t, 105, 112)
-    + 0.35 * notice * (1 - seg(t, 204, 208)) + 0.4 * seg(t, 208, 218) * (1 - seg(t, 232, 240))
-  const earFwd = 0.6 * bump(t, 134, 146) + 0.6 * bump(t, 58, 66) + 0.4 * (seg(t, 200, 206) - seg(t, 214, 220))
-  const blink = Math.max(blinks(t, [[64, 'r'], [118, 'q'], [243, 'r']]),
-    0.55 * (seg(t, 138, 142) - seg(t, 148, 154, ease.out)), // smug half-blink
-    0.6 * (seg(t, 270, 276) - seg(t, 284, 292))) // slow, contented
+    + 0.3 * (seg(t, 193, 197, ease.outBack) - seg(t, 204, 208)) + 0.4 * seg(t, 208, 218) * (1 - seg(t, 232, 240))
+    + 0.15 * (seg(t, 246, 252) - seg(t, 262, 266)) + 0.25 * seg(t, 266, 270)
+  const earFwd = 0.6 * bump(t, 134, 146) + 0.6 * bump(t, 58, 66) + 0.4 * (seg(t, 200, 206) - seg(t, 214, 220)) + 0.3 * bump(t, 168, 180)
+    - 0.25 * bump(t, 194, 206) // ears fan away from Oliver during the flake tilt
+  const blink = Math.max(blinks(t, [[64, 'r'], [118, 'q']]),
+    0.55 * (seg(t, 138, 142) - seg(t, 148, 151, ease.out)), // smug half-blink (up at Oliver as he arrives)
+    seg(t, 151, 153.5, ease.in) - seg(t, 159.5, 162, ease.out)) // eyes squeezed shut through the shake
   const happy = Math.max(0.4 * (seg(t, 142, 146) - seg(t, 152, 158)), 0.35 * seg(t, 117, 120) * (1 - seg(t, 134, 140)),
-    0.4 * (seg(t, 244, 248) - seg(t, 262, 268)), 0.3 * seg(t, 266, 272))
-  const brow = 0.8 * (seg(t, 88, 91) - seg(t, 96, 100)) + 0.7 * (seg(t, 208, 211) - seg(t, 214, 218)) + 0.4 * bump(t, 164, 172)
-  const browSkew = 0.4 * (seg(t, 140, 144) - seg(t, 154, 160)) + 0.3 * seg(t, 252, 258)
+    // proud looks up at Nala, then Oliver, with a happy squint as she turns from one to the other
+    t > 168 && t < 193 ? keys([[170, 0], [173, 0.45], [176.5, 0.45], [179.5, 1, ease.out], [181, 1], [184, 0.45], [189, 0.45], [191.5, 0]], t) : 0,
+    // a sheepish smile up at laughing Nala, a happy squint as she turns to the lens, soft eyes with the blep, a happy
+    // squint with the mlem, then eyes open on the present
+    t > 236 && t < 263 ? keys([[238, 0], [241, 0.4], [243, 0.4], [246, 1, ease.out], [248, 1], [251, 0.45], [254, 0.45],
+      [256.5, 1, ease.out], [259, 1], [261.5, 0]], t) : 0,
+    seg(t, 266, 269, ease.outBack)) // the goodbye squint
+  const brow = 0.8 * (seg(t, 88, 91) - seg(t, 96, 100)) + 0.7 * (seg(t, 208, 211) - seg(t, 214, 218))
+    + 0.45 * (seg(t, 193, 196) - seg(t, 204, 208)) + 0.25 * (seg(t, 246, 250) - seg(t, 258, 262)) + 0.3 * (seg(t, 260, 264) - seg(t, 267, 270))
+  const browSkew = 0.4 * (seg(t, 140, 144) - seg(t, 154, 160))
   const arms = t > 87 && t < 95 ? 'forward' : t > 159 && t < 165 ? 'forward' : (t > 55 && t < 63) || (t > 153 && t < 161) ? 'out' : 'down'
   const mouth = slide > 0.5 && t < 135 ? 'open' : t > 89 && t < 95 ? 'o' : 'smile'
-  const excite = keys([[56, 0.6], [70, 0.4], [124, 0.6], [136, 1], [160, 1], [176, 0.4], [252, 0.8], [262, 0.4]], t)
+  const excite = keys([[56, 0.6], [70, 0.4], [124, 0.6], [136, 1], [160, 1], [176, 0.6], [186, 0.45], [234, 0.4], [244, 0.7], [252, 0.9], [262, 0.6], [267, 1]], t)
   return {
     wx: x, wz: z, vx, dir, lean, stride, strideAmt, slide, headTilt, turn, lookX, lookY, snowNose, cross, sneeze, blep,
-    earUp, earFwd, blink, happy, brow, browSkew, arms, mouth, bob, squash, excite, notice,
+    earUp, earFwd, blink, happy, brow, browSkew, arms, mouth, bob, squash, excite,
+    lidCurve: t > 156 ? 1 : 0, // soft round lids once the smug look is over (she has her eyes shut at 156)
     tremble: t >= 229 && t < 232 ? 1 : 0, spray: slide > 0.6 && t < 134 ? 1 - seg(t, 126, 134) : 0,
     sprayPhase: t * 0.15, crouch,
   }
 }
 
-// ------------------------------------------------------------------------------------------------ eyes on the flake
+// ------------------------------------------------------------------------------------------------ the hero snowflake
 const FLAKE0 = 184
 const FLAKE1 = 206
-/** Where a dog looks while the hero snowflake falls: w 0..1 blend, x and y look targets. */
-function flakeLook(t, start) {
-  const w = seg(t, start, start + 4, ease.out) * (1 - seg(t, 214, 220))
-  const u = invLerp(start, FLAKE1 + 2, t)
-  return { w, x: -0.25 * (1 - u), y: lerp(-0.8, 0.2, ease.inOut(u)) }
-}
 
 // ------------------------------------------------------------------------------------------------ full poses
 const DOGS = {
@@ -379,10 +479,7 @@ function screenPose(name, t, view) {
   const hPx = (name === 'piper' ? 0.58 : 1) * p.s
   const base = name === 'piper' ? 1.1 : 1
   const small = clamp(invLerp(340, 240, hPx)) * 0.35
-  // the notice take is a pulse: 1.3 times, easing back to 1.05 by frame 186
-  const take = (fl.notice || 0) * (1 - 0.82 * seg(t, 176, 186))
-  const sparkle = (base + small) * (1 + 0.28 * take)
-  return { ...fl, x: p.sx, y: p.sy, s: p.s, sparkle }
+  return { ...fl, x: p.sx, y: p.sy, s: p.s, sparkle: base + small }
 }
 
 // ================================================================================================ the present
@@ -513,10 +610,14 @@ function zoomAbout(v, k, wx, wy, wz) {
 function viewAt(f, env) {
   let v = baseView(f, env)
   const portrait = env.aspect !== 'landscape'
+  // a gentle ease in for the flake and the sneeze (the zoom's fixed point drifts to the group's centre, just left of
+  // Piper's head, so she sits at the centre of interest with both spaniels' faces well inside the frame), then a slow
+  // creep in on the present for the send-off; frame 264 matches the flight's start
   const k = portrait
-    ? keys([[190, 1], [208, 1.3], [248, 1.3], [252, 1.33], [256, 1.3], [264, 1.17]], f)
-    : keys([[190, 1], [208, 1.2], [248, 1.2], [252, 1.23], [256, 1.2], [264, 1.1]], f)
-  v = zoomAbout(v, k, ZOOM_X, 0.42, PIPER_Z)
+    ? keys([[188, 1], [212, 1.12], [248, 1.12], [264, 1.17]], f)
+    : keys([[188, 1], [212, 1.08], [248, 1.08], [264, 1.1]], f)
+  const onPiper = seg(f, 188, 212) * (1 - seg(f, 246, 264))
+  v = zoomAbout(v, k, lerp(ZOOM_X, LINE_C, onPiper), lerp(0.42, 0.34, onPiper), PIPER_Z)
   // the look down: starts a touch before the present's tilt and rises far enough that the dogs leave by frame 282
   const look = seg(f, 263, 283)
   if (look > 0) v = { ...v, horizonY: v.horizonY - 0.55 * env.H * look }
@@ -716,7 +817,7 @@ function scratch(which, W, H) {
   return c
 }
 /** A dog's reflection: the drawing flipped about its skate line at 22 percent, fading over half its height. */
-function reflect(ctx, env, pose, h, draw) {
+function reflect(ctx, env, pose, h, draw, alpha = 1) {
   const { W, H } = env
   const k = 0.5 // drawn at half resolution: cheaper, and softer, as a reflection on ice should be
   const y0 = pose.y
@@ -749,7 +850,7 @@ function reflect(ctx, env, pose, h, draw) {
   o.fillRect(0, 0, sw, sh)
   o.restore()
   withT(ctx, () => {
-    ctx.globalAlpha = 0.25
+    ctx.globalAlpha = 0.25 * alpha
     ctx.drawImage(oc, 0, 0, sw, sh, bx, by, sw / k, sh / k)
   })
 }
@@ -858,24 +959,26 @@ export function drawFrame(ctx, f, env) {
     const p = poses[name]
     const h = (name === 'piper' ? 0.7 : 1.05) * p.s
     if (p.x < -h || p.x > W + h || p.y > H + 4 || p.y < -h) continue
-    reflect(ctx, env, p, h, DRAW[name])
+    reflect(ctx, env, p, h, DRAW[name], 1 - seg(f, 276, 280.5))
   }
 
   // farther first; the flying present is always in front
   const items = []
   // the look down: the dogs' layer squashes a little about their skate line, so the scene seems to tip away
   const tip = 1 - 0.1 * seg(f, 266, 280)
+  // and they fade out ahead of the page's own dissolve, so no ghost of them shows through it
+  const dogA = 1 - seg(f, 276, 280.5)
   for (const name of ['nala', 'oliver', 'piper']) {
     const p = poses[name]
     const h = 1.2 * p.s
-    if (p.x < -h || p.x > W + h || p.y < -0.2 * h) continue
+    if (p.x < -h || p.x > W + h || p.y < -0.2 * h || dogA <= 0.001) continue
     const draw = tip < 0.999
-      ? () => withT(ctx, () => {
-        ctx.translate(0, p.y)
-        ctx.scale(1, tip)
-        ctx.translate(0, -p.y)
-        DRAW[name](ctx, p)
-      })
+      ? () => layer(ctx, env, dogA, (c) => withT(c, () => {
+        c.translate(0, p.y)
+        c.scale(1, tip)
+        c.translate(0, -p.y)
+        DRAW[name](c, p)
+      }))
       : () => DRAW[name](ctx, p)
     items.push({ z: p.wz, draw })
   }

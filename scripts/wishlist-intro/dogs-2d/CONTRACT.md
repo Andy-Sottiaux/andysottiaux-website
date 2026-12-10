@@ -80,7 +80,11 @@ except x, y, s; defaults in brackets):
   the belly slide (body flat on the ice, paws forward, legs back, head up, sliding toward `dir`); `sneeze` [0] 0..1:
   0-0.55 build-up (head tips back, eyes squeeze, ears rise, nose wrinkles), 0.55-0.7 the "choo" (head snaps forward,
   eyes shut, ears fly, body squashes), 0.7-1 recovery (bounce back, a happy wiggle); `snowNose` [0] 0..1 a snowflake
-  sitting on her nose (she draws it; the timeline flies it in).
+  sitting on her nose (she draws it; the timeline flies it in); `lidCurve` [0] 0..1 rounds her upper lid, so a
+  partial blink reads soft rather than flat and grumpy.
+- Gaze: the eyes have no whites, so `lookX` alone barely shows where a dog looks. In all three modules `lookY` moves
+  the eye highlights further, and past a three-quarter `turn` the highlights carry round with the head. Turn the
+  head 0.7 to 0.8 toward whatever a dog is looking at.
 
 ### world.js
 

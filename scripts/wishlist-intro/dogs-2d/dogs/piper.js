@@ -92,7 +92,7 @@ function rig(p) {
   const hr = (p.headTilt || 0) - 0.5 * (1 - sl) * hip + wiggle * 1.4 - d * 0.12 * sl + 0.05 * recWob
   const hsq = 1 + 0.03 * hb - 0.06 * choo
   const Mh = chain(M0, T(nx, ny), R(hr), T(hx - nx, hy - ny), S(1 / Math.sqrt(hsq), hsq))
-  const turn = clamp((p.turn || 0) + sl * d * 0.3, -0.5, 0.5)
+  const turn = clamp((p.turn || 0) + sl * d * 0.3, -0.85, 0.85)
   const fy = -0.016 * hb + 0.01 * choo // features ride up as the head tips back, down on the choo
 
   // the same head with only 30 percent of the tilt: the bandana hangs from this, so it stays with the body
@@ -585,7 +585,9 @@ function drawPiperEye(ctx, x, y, rr, o) {
   const ly = (o.lookY || 0) * rr * 0.18
   const rx = rr * 0.86
   const sp = o.sparkle == null ? 1.1 : o.sparkle
-  const lower = happy * 0.55 // cheeks push up from below
+  // cheeks push up from below; past 0.6 they rise faster, so the open eye is nearly covered by the time the squint
+  // arc fades in (no see-through ring on the way into or out of a happy squint)
+  const lower = happy * 0.55 + 0.45 * clamp((happy - 0.6) / 0.34)
   const arcHappy = clamp((happy - 0.72) / 0.22)
   const closed = clamp((blink + lower * 0.9 - 0.9) / 0.1) // lids meet
   const shut = Math.max(closed, squeeze)
@@ -602,6 +604,7 @@ function drawPiperEye(ctx, x, y, rr, o) {
     const cA = Math.abs(cr)
     if (openA > 0.01) {
       withT(ctx, () => {
+        const a0 = ctx.globalAlpha
         ctx.globalAlpha *= openA
         const ex = lx * 0.4 + cr * rr * 0.22
         const ey = ly * 0.4
@@ -629,15 +632,22 @@ function drawPiperEye(ctx, x, y, rr, o) {
         ctx.fill()
         ellipsePath(ctx, hx + rr * 0.32, hy + rr * 0.3, rr * spS, rr * spS)
         ctx.fill()
-        // lids: fur-coloured, clipped to the eye, the upper one a gentle curve
+        // lids: fur-coloured, clipped to the eye, the upper one a gentle curve. They are drawn solid even while the
+        // open eye fades into a squint arc, so no see-through ring of the eye shows under them
+        ctx.globalAlpha = a0
         if (blink > 0.01) {
           const yl = ey - rr * 1.05 + rr * 2.1 * blink
+          // lidCurve 0..1 rounds the lid's edge like the eyeball under it, so a passing blink reads soft, not the
+          // flat, unimpressed lid of her smug look (0, the default)
+          const lc = clamp(o.lidCurve || 0)
+          const cy = yl + rr * (0.06 + 0.8 * lc)
+          const ue = rr * 0.35 * lc
           ctx.beginPath()
           ctx.moveTo(-rx * 1.3, ey - rr * 1.3)
           ctx.lineTo(rx * 1.3, ey - rr * 1.3)
           const tl = (o.lidTilt || 0) * rr * 0.3 * -(o.side || 1)
-          ctx.lineTo(rx * 1.3, yl - rr * 0.04 - tl * 1.3)
-          ctx.quadraticCurveTo(0, yl + rr * 0.06, -rx * 1.3, yl - rr * 0.04 + tl * 1.3)
+          ctx.lineTo(rx * 1.3, yl - rr * 0.04 - tl * 1.3 - ue)
+          ctx.quadraticCurveTo(0, cy, -rx * 1.3, yl - rr * 0.04 + tl * 1.3 - ue)
           ctx.closePath()
           ctx.fillStyle = lidFill(ctx, o)
           ctx.fill()
@@ -645,8 +655,8 @@ function drawPiperEye(ctx, x, y, rr, o) {
           ctx.lineWidth = rr * 0.12
           ctx.beginPath()
           const tl2 = (o.lidTilt || 0) * rr * 0.3 * -(o.side || 1)
-          ctx.moveTo(-rx * 1.1, yl - rr * 0.02 + tl2 * 1.1)
-          ctx.quadraticCurveTo(0, yl + rr * 0.06, rx * 1.1, yl - rr * 0.02 - tl2 * 1.1)
+          ctx.moveTo(-rx * 1.1, yl - rr * 0.02 + tl2 * 1.1 - ue * 0.85)
+          ctx.quadraticCurveTo(0, cy, rx * 1.1, yl - rr * 0.02 - tl2 * 1.1 - ue * 0.85)
           ctx.stroke()
         }
         if (lower > 0.01) {
@@ -803,7 +813,7 @@ function drawHead(ctx, r) {
   const chooSquint = squeeze ? 0 : clamp(choo / 0.45) * 0.85
   const buildBlink = 0
   const ey = 0.015 + fy
-  const lookY = (p.lookY || 0) + cross * 0.5
+  const lookY = (p.lookY || 0) * 1.6 + cross * 0.5 // a look up or down moves the highlights well clear (late only)
   for (const side of [-1, 1]) {
     const farSide = side * turn > 0
     drawPiperEye(ctx, fx(r, side * (0.0925 - 0.01 * cross)), ey + 0.004 * cross, 0.0525 * (1 - 0.06 * cross), {
@@ -813,12 +823,13 @@ function drawHead(ctx, r) {
       lidTilt: smug * 0.5,
       hx: fx(r, side * 0.0925),
       hy: ey,
-      lookX: p.lookX || 0,
+      lookX: (p.lookX || 0) + Math.sign(turn) * Math.max(0, at - 0.5) * 1.6, // past 0.5 the highlights follow the turn
       lookY,
       cross: -side * cross,
       sparkle: p.sparkle == null ? 1.1 : p.sparkle,
       squeeze,
       side,
+      lidCurve: p.lidCurve || 0,
       sx: farSide ? 1 - 0.3 * at : 1,
     })
   }

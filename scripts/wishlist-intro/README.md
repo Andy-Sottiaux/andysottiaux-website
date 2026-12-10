@@ -10,10 +10,11 @@ one that `components/wishlist/introBoot.ts` picks, and the page fades in from it
     them.
   - Oliver's pass to Piper is a little too hard, so she chases it on her little legs and dives into a
     belly slide to trap it under her chin.
-  - The three stop side by side, spot the camera and tilt their heads.
-  - A snowflake lands on Piper's nose: she goes cross-eyed, sneezes and bleps.
-  - Nala lines the present up and sends it to the viewer. It glides to the lens in slow motion while
-    its tag flips over to read "Andy's Christmas list".
+  - Nala and Oliver skate up beside her to cheer the catch.
+  - A snowflake drifts down, and all three tilt their heads to watch it land on Piper's nose. She
+    goes cross-eyed and sneezes, the spaniels laugh, and she bleps.
+  - Nala lines the present up and sends it to the viewer, and the three wave it off. It glides to the
+    lens in slow motion while its tag flips over to read "Andy's Christmas list".
   - The camera rises over the present until its top fills the frame exactly as the top of the list
     page does (the page's paper, ribbon band, bow, twine and name tag), so the dissolve into the page
     reads as one picture.
@@ -21,6 +22,12 @@ one that `components/wishlist/introBoot.ts` picks, and the page fades in from it
   Since 10 Dec 2026 it is a flat 2D cartoon in the style of a TV Christmas special, drawn on an HTML
   canvas (`dogs-2d/`). It replaced a 3D version rendered in Blender (`dog_delivery.py`), whose
   close-ups of fur heads read as creepy.
+
+  The dogs look at each other, the snowflake and the present, not into the lens. The first 2D cut
+  had all three staring out at the viewer through the second half, which also read as creepy. Their
+  eyes have no whites, so where a dog looks shows only through its head turn, head tilt and the
+  highlights in its eyes. Piper's blep is the one look at the camera, and it comes in and out on a
+  happy squint.
 - `bear-hockey`: two plush polar bears in mittens play hockey on the same pond, with candy-cane sticks
   and a tiny present for a puck. The shooter fakes out the defender, who spins, lands on its bottom
   with its beanie over its eyes and sees stars. The slapshot sends the present into the lens in slow

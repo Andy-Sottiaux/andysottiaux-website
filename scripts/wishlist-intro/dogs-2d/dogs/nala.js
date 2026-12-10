@@ -60,6 +60,7 @@ const NECK = -0.585
 const SHAFT_BELOW = 0.56 // shaft length from the paws to the heel
 const SHAFT_ABOVE = 0.07
 const BLADE = 0.19
+const GAZE_Y = 1.7 // how far a look up or down moves the eye highlights
 
 /** Everything about a pose that both the drawing and the anchor points need. */
 function rig(pose) {
@@ -70,7 +71,7 @@ function rig(pose) {
   const amt = clamp(pose.strideAmt || 0)
   const stride = pose.stride || 0
   const p = frac(stride)
-  const turn = clamp(pose.turn || 0, -0.5, 0.5)
+  const turn = clamp(pose.turn || 0, -0.85, 0.85)
   const side = (pose.stickSide == null ? 1 : pose.stickSide) < 0 ? -1 : 1
   const a = pose.stickAngle || 0
   const arms = pose.arms || 'stick'
@@ -148,6 +149,15 @@ function rig(pose) {
       paws[o] = [lerp(paws[o][0], outPaws[o][0], armsOut), lerp(paws[o][1], outPaws[o][1], armsOut)]
       paws[sidePawIdx] = [lerp(paws[sidePawIdx][0], grip[0], armsOut), lerp(paws[sidePawIdx][1], grip[1], armsOut)]
     }
+    // armsWave 0..1 (with arms 'stick'): the free paw rises into a wave (phase pose.wave) while the other keeps the
+    // stick, so a goodbye blends in from the stick pose with no pop
+    const armsWave = clamp(pose.armsWave || 0)
+    if (armsWave > 0) {
+      const o = 1 - sidePawIdx
+      const wp = B(-side * (0.29 + 0.035 * Math.sin(wave)), -0.66 - 0.015 * Math.cos(wave))
+      paws[o] = [lerp(paws[o][0], wp[0], armsWave), lerp(paws[o][1], wp[1], armsWave)]
+      paws[sidePawIdx] = [lerp(paws[sidePawIdx][0], grip[0], armsWave), lerp(paws[sidePawIdx][1], grip[1], armsWave)]
+    }
   }
 
   return {
@@ -161,7 +171,9 @@ const toScreen = (pose, pt) => ({ x: pose.x + pt[0] * pose.s, y: pose.y + pt[1] 
 // Face feature x mapping for the three-quarter turn: features slide toward the turn and the far half narrows.
 function fx(turn, x, shift = 0.06) {
   const far = x * turn > 0
-  return turn * shift + x * (far ? 1 - 0.38 * Math.abs(turn) : 1 + 0.06 * Math.abs(turn))
+  // past 0.35 the features carry on round toward the turn (a real three-quarter look; identical up to 0.35)
+  const ext = Math.max(0, Math.abs(turn) - 0.35)
+  return turn * shift + Math.sign(turn) * ext * shift * 1.3 + x * (far ? 1 - 0.38 * Math.abs(turn) - 0.15 * ext : 1 + 0.06 * Math.abs(turn))
 }
 
 // ------------------------------------------------------------------------------------------------ anchors
@@ -246,7 +258,8 @@ function eyeN(ctx, r, o) {
   withT(ctx, () => {
     ctx.globalAlpha *= 1 - arcA
     // lower lid: everything above a wide circle that rises from below the eye
-    const cy = r * (2.05 - 1.25 * h)
+    // past 0.5 the lid rises faster, so little of the open eye is left when the arc fades in (no ghosting)
+    const cy = r * (2.05 - 1.25 * h - 0.9 * smooth(0.5, 0.95, h))
     ctx.beginPath()
     ctx.rect(-r * 2, -r * 2, r * 4, r * 4)
     ctx.arc(0, cy, r * 1.25, 0, TAU, true)
@@ -548,7 +561,10 @@ function drawHead(ctx, r, pose) {
     // ---- eyes
     const autoSp = r.s * HEIGHT < 300 ? lerp(1.45, 1.0, clamp((r.s * HEIGHT - 150) / 150)) : 1
     const sp = Math.max(pose.sparkle == null ? 1 : pose.sparkle, autoSp)
-    const look = { blink: pose.blink || 0, happy: pose.happy || 0, lookX: clamp((pose.lookX || 0) + turn * 0.6, -1, 1), lookY: pose.lookY || 0, sparkle: sp }
+    // past |turn| 0.35 the highlights carry on round with the turn, and a look down moves them further (lookY is
+    // only used from the line-up on), so on these solid eyes the gaze reads as aimed at something, not at the lens
+    const extT = Math.sign(turn) * Math.max(0, Math.abs(turn) - 0.35)
+    const look = { blink: pose.blink || 0, happy: pose.happy || 0, lookX: clamp((pose.lookX || 0) + turn * 0.6, -1, 1) + extT * 1.6, lookY: (pose.lookY || 0) * GAZE_Y, sparkle: sp }
     for (const i of [-1, 1]) {
       const ex = fx(turn, i * 0.105, 0.05)
       const squeeze = i * turn > 0 ? 1 - Math.abs(turn) * 0.45 : 1

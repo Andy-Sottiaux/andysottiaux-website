@@ -547,6 +547,17 @@ Start them 5 frames apart, in that order.
 
 ## 5. Storyboard
 
+This is the first cut's storyboard. In the second cut (10 Dec 2026), sections (c) to (e) were re-staged in
+`timeline.js`, because three dogs staring wide-eyed into the lens read as creepy:
+- Nala and Oliver turn to Piper and the present instead of the camera.
+- The head tilts follow the falling snowflake.
+- The spaniels flinch at the sneeze and then laugh.
+- All three wave the present off with happy squints.
+
+Piper's blep is the one look at the camera. The push-in is 1.12 times in portrait and 1.08 times in landscape, not
+1.3 and 1.2. The eyes have no whites, so a look has to read through a turn of 0.7 to 0.8, the head tilt and the
+highlights.
+
 ### The shot
 
 The film is one continuous shot from a flat-on camera at the dogs' eye level (`camY` about 0.55). It never orbits,

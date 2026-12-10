@@ -206,9 +206,17 @@ function rig(p) {
     return { x: R.neck.x + dx * ct - dy * st, y: R.neck.y + dx * st + dy * ct + R.headDrop }
   }
   // face features slide toward the turn side; the far half narrows
-  const turn = clamp(p.turn || 0, -0.5, 0.5)
+  const turn = clamp(p.turn || 0, -0.85, 0.85)
   R.turn = turn
-  R.fx = (x) => turn * 0.06 + x * (x * turn < 0 ? 1 - 0.3 * Math.abs(turn) : 1 + 0.04 * Math.abs(turn))
+  // past 0.4 a real three-quarter turn: the features carry on toward the turn and the far half (toward the turn)
+  // foreshortens, so a look at a friend reads through the face, not just the pupils (identical up to 0.4, which is
+  // above the overshoot of his pass-two turn)
+  const ta = Math.min(Math.abs(turn), 0.4)
+  const ext = Math.max(0, Math.abs(turn) - 0.4)
+  const extK = Math.min(1, ext / 0.3)
+  R.turnExt = Math.sign(turn) * ext
+  R.fx = (x) => turn * 0.06 + Math.sign(turn) * ext * 0.12
+    + x * (x * turn < 0 ? 1 - 0.3 * ta * (1 - extK) + 0.05 * ext : 1 + 0.04 * ta - 0.7 * ext)
 
   // arms and stick
   const shoulderY = -0.475 - 0.03 * sink
@@ -270,6 +278,18 @@ function rig(p) {
       pawB = gB
       if (side < 0) [pawA, pawB] = [pawB, pawA]
     }
+  }
+  // armUp 0..1 (with arms 'stick'): the free paw rises into a wave (phase p.wave) while the lower paw keeps the stick,
+  // so a goodbye blends in from the stick pose with no pop
+  const armUp = arms === 'stick' ? clamp(p.armUp || 0) : 0
+  if (armUp > 0) {
+    const wv = p.wave || 0
+    const up = { x: -side * (0.3 + 0.035 * Math.sin(wv)), y: -0.72 - 0.015 * Math.cos(wv) }
+    const k = side > 0 ? 'pawA' : 'pawB'
+    const free = k === 'pawA' ? pawA : pawB
+    const moved = { x: free.x + (up.x - free.x) * armUp, y: free.y + (up.y - free.y) * armUp }
+    if (k === 'pawA') pawA = moved
+    else pawB = moved
   }
   const Dl = Math.hypot(hv.x, hv.y)
   const D = { x: hv.x / Dl, y: hv.y / Dl }
@@ -590,7 +610,7 @@ function drawHead(ctx, R) {
     // eye rings: soft charcoal-blue pads so the eyes never sink into the black
     const er = 0.0575
     for (const sd of [-1, 1]) {
-      const sc = sd * turn < 0 ? 1 - 0.12 * Math.abs(turn) : 1
+      const sc = sd * turn < 0 ? 1 - 0.12 * Math.min(Math.abs(turn), 0.4) * (1 - Math.min(1, Math.max(0, Math.abs(turn) - 0.4) / 0.3)) : 1 - 0.5 * Math.max(0, Math.abs(turn) - 0.4)
       ctx.fillStyle = C.ring
       ellipsePath(ctx, fx(sd * 0.105), -0.762, er * 0.86 * 1.24 * sc, er * 1.2)
       ctx.fill()
@@ -640,12 +660,23 @@ function drawHead(ctx, R) {
     blink: p.blink || 0,
     happy,
     lookX: p.lookX || 0,
-    lookY: p.lookY || 0,
+    lookY: (p.lookY || 0) * 1.7, // a look up or down moves the highlights well clear (lookY is only used late)
     sparkle: p.sparkle == null ? 1 : p.sparkle,
   }
   for (const sd of [-1, 1]) {
-    const sc = sd * turn < 0 ? 1 - 0.1 * Math.abs(turn) : 1
-    eyeO(ctx, fx(sd * 0.105), -0.76, 0.0575 * sc, eo)
+    const sc = sd * turn < 0 ? 1 - 0.1 * Math.min(Math.abs(turn), 0.4) * (1 - Math.min(1, Math.max(0, Math.abs(turn) - 0.4) / 0.3)) : 1
+    const far = sd * turn > 0 ? 1 - 0.55 * Math.max(0, Math.abs(turn) - 0.4) : 1
+    if (far === 1 && !R.turnExt) {
+      eyeO(ctx, fx(sd * 0.105), -0.76, 0.0575 * sc, eo)
+      continue
+    }
+    withT(ctx, () => {
+      // the far eye foreshortens (narrower, not smaller) in a three-quarter turn
+      const ex = fx(sd * 0.105)
+      ctx.translate(ex, -0.76)
+      ctx.scale(far, 1)
+      eyeO(ctx, 0, 0, 0.0575 * sc, { ...eo, lookX: clamp(eo.lookX + (R.turnExt || 0) * 0.8, -1, 1) + (R.turnExt || 0) * 1.6 })
+    })
   }
 
   drawMouth(ctx, R)
