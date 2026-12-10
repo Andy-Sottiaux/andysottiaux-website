@@ -1,0 +1,388 @@
+/* The "Getting this for Andy?" sheet and the "Did you get it?" note. Both are kraft gift tags like
+   the list's, and both sit inside .page, so they share its colours and serif. */
+
+.sheetLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .sheetLayer {
+    align-items: center;
+    padding: 1.5rem;
+  }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 18, 12, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade 220ms ease both;
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  padding: 2.1rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(170deg, var(--kraft-light), var(--kraft));
+  color: var(--ink);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+  animation: sheetUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .sheet {
+    padding: 2.3rem 1.75rem 1.75rem;
+    border-radius: 6px;
+    box-shadow:
+      0 30px 70px rgba(0, 0, 0, 0.5),
+      0 2px 8px rgba(0, 0, 0, 0.3);
+    animation: sheetIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* The tag's punched hole. */
+.hole {
+  position: absolute;
+  top: 0.8rem;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--pine-deep);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 0 3px rgba(217, 173, 85, 0.55);
+}
+
+.close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: rgba(43, 28, 16, 0.08);
+  color: var(--ink);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px dashed rgba(90, 66, 48, 0.4);
+}
+
+.thumb {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(43, 28, 16, 0.18),
+    0 2px 6px rgba(43, 28, 16, 0.18);
+}
+
+.itemBrand {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.itemName {
+  margin: 0.15rem 0 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  line-height: 1.15;
+}
+
+.itemMeta {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 1.15rem 0 0;
+  font-family: var(--display);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.titleIcon {
+  flex-shrink: 0;
+  color: var(--cranberry);
+}
+
+.text {
+  margin: 0.5rem 0 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 1.3rem;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding: 0 1.2rem;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
+}
+
+.primary {
+  border: 1px solid var(--cranberry-hi);
+  background: var(--cranberry);
+  color: var(--snow);
+  box-shadow: 0 6px 16px rgba(155, 28, 39, 0.3);
+}
+
+.primary:hover {
+  background: #b0222e;
+}
+
+.primary:active,
+.secondary:active {
+  transform: scale(0.985);
+}
+
+.primary:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.secondary {
+  border: 0;
+  background: var(--ink);
+  color: var(--kraft-light);
+}
+
+.secondary:hover {
+  background: #3d2918;
+}
+
+.textButton {
+  align-self: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--cranberry);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.fine {
+  margin: 0.85rem 0 0;
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-style: italic;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+/* After: the "Did you get it?" note at the bottom of the screen. */
+
+.nudge {
+  position: fixed;
+  z-index: 50;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.95rem 2.75rem 0.95rem 0.95rem;
+  border-radius: 10px;
+  background: linear-gradient(170deg, var(--kraft-light), var(--kraft));
+  color: var(--ink);
+  box-shadow:
+    0 22px 50px rgba(0, 0, 0, 0.5),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+  animation: nudgeIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .nudge {
+    left: auto;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    width: 24rem;
+  }
+}
+
+.nudgeBody {
+  min-width: 0;
+}
+
+.nudgeTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.nudgeText {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.nudgeButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.primarySmall {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid var(--cranberry-hi);
+  border-radius: 10px;
+  background: var(--cranberry);
+  color: var(--snow);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.primarySmall:hover {
+  background: #b0222e;
+}
+
+.primarySmall:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.textButtonSmall {
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.textButtonSmall:hover {
+  color: var(--ink);
+}
+
+.nudgeClose {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.nudgeClose:hover {
+  background: rgba(43, 28, 16, 0.08);
+}
+
+.sheet :focus-visible,
+.nudge :focus-visible {
+  outline: 2px solid var(--cranberry);
+  outline-offset: 2px;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@keyframes nudgeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .sheet,
+  .nudge {
+    animation: fade 200ms ease both;
+  }
+}

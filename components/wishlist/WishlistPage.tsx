@@ -3,8 +3,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Check, Eye, EyeOff } from 'lucide-react'
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { WISHLIST, type WishlistItem } from '@/content/wishlist'
+import { BoughtNudge, BuySheet, type NudgeStage, type SheetStage } from './BuyerPrompts'
 import WishlistIntro from './WishlistIntro'
 import styles from './wishlist.module.css'
 
@@ -18,6 +19,30 @@ const KEYS = {
   shopper: `wishlist:${WISHLIST.id}:shopper`,
   mine: `wishlist:${WISHLIST.id}:mine`,
   token: 'wishlist:token',
+  /** The gift a shopper last went to look at without marking it: { id, at }. */
+  pending: `wishlist:${WISHLIST.id}:pending`,
+}
+
+// Ask "Did you get it?" when a shopper comes back after at least this long away, and for up to two
+// weeks after they looked.
+const AWAY_MS = 3000
+const PENDING_MAX_MS = 14 * 24 * 60 * 60 * 1000
+
+type ClaimResult = 'ok' | 'taken' | 'not-yours' | 'error'
+
+function readPending(): { id: string; at: number } | null {
+  try {
+    const parsed = JSON.parse(readStore(KEYS.pending) ?? 'null') as { id?: unknown; at?: unknown } | null
+    if (parsed && typeof parsed.id === 'string' && typeof parsed.at === 'number') return { id: parsed.id, at: parsed.at }
+  } catch {
+    // Ignore a damaged value.
+  }
+  return null
+}
+
+// A modified click (new tab, new window) should do what links normally do.
+function plainClick(event: MouseEvent) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error'
@@ -119,6 +144,9 @@ export default function WishlistPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState<{ itemId: string; text: string } | null>(null)
   const [introRun, setIntroRun] = useState(0)
+  const [sheet, setSheet] = useState<{ item: WishlistItem; stage: SheetStage } | null>(null)
+  const [nudge, setNudge] = useState<{ item: WishlistItem; stage: NudgeStage } | null>(null)
+  const awaySince = useRef<number | null>(null)
 
   const refresh = useCallback(async () => {
     setLoad((current) => (current === 'ready' ? current : 'loading'))
@@ -162,9 +190,8 @@ export default function WishlistPage() {
     setProblem(null)
   }
 
-  const send = async (item: WishlistItem, action: 'claim' | 'release') => {
-    setBusy(item.id)
-    setProblem(null)
+  // Marks or unmarks a gift for this browser, and keeps the bought list and "mine" in step.
+  const claimItem = useCallback(async (item: WishlistItem, action: 'claim' | 'release'): Promise<ClaimResult> => {
     try {
       const response = await fetch('/api/wishlist', {
         method: 'POST',
@@ -173,27 +200,127 @@ export default function WishlistPage() {
       })
       const data = (await response.json().catch(() => ({}))) as { claimed?: unknown }
       if (Array.isArray(data.claimed)) setClaimed(data.claimed.filter((id): id is string => typeof id === 'string'))
-
       if (response.ok) {
+        const current = readMine()
         const next =
-          action === 'release'
-            ? mine.filter((id) => id !== item.id)
-            : mine.includes(item.id)
-              ? mine
-              : [...mine, item.id]
-        setMine(next)
+          action === 'release' ? current.filter((id) => id !== item.id) : current.includes(item.id) ? current : [...current, item.id]
         writeStore(KEYS.mine, JSON.stringify(next))
-      } else if (response.status === 409) {
-        setProblem({ itemId: item.id, text: 'Someone marked this as bought a moment ago.' })
-      } else {
-        setProblem({ itemId: item.id, text: 'That didn’t save. Try again in a minute.' })
+        setMine(next)
+        if (action === 'claim' && readPending()?.id === item.id) writeStore(KEYS.pending, null)
+        return 'ok'
       }
+      if (response.status === 409) return 'taken'
+      if (response.status === 403) return 'not-yours'
+      return 'error'
     } catch {
-      setProblem({ itemId: item.id, text: 'That didn’t save. Check your connection and try again.' })
-    } finally {
-      setBusy(null)
-      setConfirming(null)
+      return 'error'
     }
+  }, [])
+
+  const send = async (item: WishlistItem, action: 'claim' | 'release') => {
+    setBusy(item.id)
+    setProblem(null)
+    const result = await claimItem(item, action)
+    if (result === 'taken') setProblem({ itemId: item.id, text: 'Someone marked this as bought a moment ago.' })
+    else if (result !== 'ok') setProblem({ itemId: item.id, text: 'That didn’t save. Try again in a minute.' })
+    setBusy(null)
+    setConfirming(null)
+  }
+
+  // Someone who marks a gift is a shopper: show them shopper view, with their mark and its Undo.
+  const becomeShopper = useCallback(() => {
+    writeStore(KEYS.shopper, '1')
+    setShopper(true)
+    void refresh()
+  }, [refresh])
+
+  // After: ask about the gift they went to look at, if they haven't marked it.
+  const askAboutPending = useCallback(() => {
+    const pending = readPending()
+    if (!pending) return
+    const item = WISHLIST.items.find((entry) => entry.id === pending.id)
+    if (!item || Date.now() - pending.at > PENDING_MAX_MS || readMine().includes(item.id)) {
+      writeStore(KEYS.pending, null)
+      return
+    }
+    setNudge((current) => current ?? { item, stage: 'ask' })
+  }, [])
+
+  // On a later visit, and whenever they come back to this tab from the store.
+  useEffect(() => {
+    const timer = window.setTimeout(askAboutPending, 1500)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        awaySince.current = Date.now()
+        return
+      }
+      const away = awaySince.current
+      awaySince.current = null
+      if (away !== null && Date.now() - away >= AWAY_MS) askAboutPending()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [askAboutPending])
+
+  const rememberLooking = (item: WishlistItem) => {
+    if (readMine().includes(item.id)) return
+    writeStore(KEYS.pending, JSON.stringify({ id: item.id, at: Date.now() }))
+  }
+
+  // Before: a store link asks "Getting this for Andy?" first, unless the shopper already knows it's taken.
+  const onStoreClick = (item: WishlistItem, event: MouseEvent<HTMLAnchorElement>) => {
+    const known = shopper && load === 'ready' && claimed.includes(item.id)
+    if (known) return
+    if (!plainClick(event)) {
+      rememberLooking(item)
+      return
+    }
+    event.preventDefault()
+    setNudge(null)
+    setSheet({ item, stage: 'ask' })
+  }
+
+  const sheetYes = async () => {
+    if (!sheet) return
+    const { item } = sheet
+    setSheet({ item, stage: 'saving' })
+    const result = await claimItem(item, 'claim')
+    if (result === 'ok') becomeShopper()
+    setSheet({ item, stage: result === 'ok' ? 'mine' : result === 'taken' ? 'taken' : 'error' })
+  }
+
+  const sheetJustLooking = () => {
+    if (!sheet) return
+    window.open(sheet.item.href, '_blank', 'noopener,noreferrer')
+    rememberLooking(sheet.item)
+    setSheet(null)
+  }
+
+  const sheetUndo = async () => {
+    if (!sheet) return
+    await claimItem(sheet.item, 'release')
+    setSheet(null)
+  }
+
+  const closeSheet = useCallback(() => setSheet(null), [])
+
+  const nudgeYes = async () => {
+    if (!nudge) return
+    const { item } = nudge
+    setNudge({ item, stage: 'saving' })
+    const result = await claimItem(item, 'claim')
+    if (result === 'ok' || result === 'taken') writeStore(KEYS.pending, null)
+    if (result === 'ok') becomeShopper()
+    setNudge({ item, stage: result === 'ok' ? 'done' : result === 'taken' ? 'taken' : 'error' })
+    if (result === 'ok') window.setTimeout(() => setNudge(null), 3500)
+  }
+
+  const nudgeNotYet = () => {
+    writeStore(KEYS.pending, null)
+    setNudge(null)
   }
 
   const claimedIds = new Set(claimed)
@@ -280,6 +407,7 @@ export default function WishlistPage() {
                     rel="noopener noreferrer"
                     tabIndex={-1}
                     aria-hidden="true"
+                    onClick={(event) => onStoreClick(item, event)}
                   >
                     {item.image ? (
                       <Image
@@ -326,7 +454,13 @@ export default function WishlistPage() {
                   </div>
 
                   <div className={styles.actions}>
-                    <a className={styles.storeLink} href={item.href} target="_blank" rel="noopener noreferrer">
+                    <a
+                      className={styles.storeLink}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(event) => onStoreClick(item, event)}
+                    >
                       View at {item.store}
                       <span className={styles.srOnly}>: {label}</span>
                     </a>
@@ -405,6 +539,20 @@ export default function WishlistPage() {
           </Link>
         </footer>
       </div>
+
+      {sheet && (
+        <BuySheet
+          item={sheet.item}
+          stage={sheet.stage}
+          onYes={() => void sheetYes()}
+          onJustLooking={sheetJustLooking}
+          onUndo={() => void sheetUndo()}
+          onClose={closeSheet}
+        />
+      )}
+      {nudge && !sheet && (
+        <BoughtNudge item={nudge.item} stage={nudge.stage} onYes={() => void nudgeYes()} onNotYet={nudgeNotYet} />
+      )}
     </main>
   )
 }

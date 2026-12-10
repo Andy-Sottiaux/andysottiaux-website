@@ -181,3 +181,120 @@ test.describe('the hockey intro', () => {
     await expect(page.locator('html')).toHaveAttribute('data-wl-intro', 'done')
   })
 })
+
+test.describe('asking the buyer to mark it', () => {
+  // Store pages open in a new tab; keep them off the network.
+  async function stubStores(context: BrowserContext) {
+    await context.route(
+      (url) => !url.hostname.startsWith('127.0.0.1') && !url.hostname.startsWith('localhost'),
+      (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>store</title>' }),
+    )
+  }
+
+  test('before: a store link asks first, Yes marks it, and the next shopper is warned', async ({ browser, request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'One project owns the shared marks.')
+    const item = WISHLIST.items[WISHLIST.items.length - 2]
+    const token = `test-before-${Date.now()}`
+    const buyer = await browser.newContext()
+    const next = await browser.newContext()
+    try {
+      for (const context of [buyer, next]) {
+        await skipIntro(context)
+        await stubStores(context)
+      }
+      await buyer.addInitScript((value) => window.localStorage.setItem('wishlist:token', value), token)
+      const page = await buyer.newPage()
+      await page.goto('/wishlist')
+      const card = page.getByRole('listitem').filter({ hasText: item.detail })
+      await card.getByRole('link', { name: `View at ${item.store}` }).click()
+
+      const sheet = page.getByRole('dialog', { name: 'Getting this for Andy?' })
+      await expect(sheet).toBeVisible()
+      expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([])
+      await sheet.getByRole('button', { name: 'Yes, I’m getting it' }).click()
+
+      const mine = page.getByRole('dialog', { name: 'It’s yours' })
+      await expect(mine).toBeVisible()
+      await expect(mine.getByRole('link', { name: `Continue to ${item.store}` })).toHaveAttribute('href', item.href)
+      const [store] = await Promise.all([buyer.waitForEvent('page'), mine.getByRole('link', { name: `Continue to ${item.store}` }).click()])
+      await store.close()
+      await expect(card.getByText('You marked this as bought.')).toBeVisible()
+
+      const other = await next.newPage()
+      await other.goto('/wishlist')
+      const otherCard = other.getByRole('listitem').filter({ hasText: item.detail })
+      await otherCard.getByRole('link', { name: `View at ${item.store}` }).click()
+      await other.getByRole('button', { name: 'Yes, I’m getting it' }).click()
+      await expect(other.getByRole('dialog', { name: 'Someone’s already getting this' })).toBeVisible()
+      await other.getByRole('button', { name: 'Pick something else' }).click()
+      await expect(other.getByRole('dialog')).toHaveCount(0)
+    } finally {
+      await request.post('/api/wishlist', { data: { itemId: item.id, action: 'release', token } })
+      await buyer.close()
+      await next.close()
+    }
+  })
+
+  test('after: Just looking opens the store, and coming back asks "Did you get it?"', async ({ browser, request }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'One project owns the shared marks.')
+    const item = WISHLIST.items[WISHLIST.items.length - 3]
+    const token = `test-after-${Date.now()}`
+    const context = await browser.newContext()
+    try {
+      await skipIntro(context)
+      await stubStores(context)
+      await context.addInitScript((value) => window.localStorage.setItem('wishlist:token', value), token)
+      const page = await context.newPage()
+      await page.goto('/wishlist')
+      const card = page.getByRole('listitem').filter({ hasText: item.detail })
+      await card.getByRole('link', { name: `View at ${item.store}` }).click()
+      const [store] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Just looking' }).click()])
+      expect(store.url()).toContain(new URL(item.href).hostname)
+      await store.close()
+
+      // A later visit.
+      await page.reload()
+      const nudge = page.getByRole('complementary', { name: 'Did you get it?' })
+      await expect(nudge).toBeVisible()
+      await expect(nudge).toContainText(item.name)
+      await nudge.getByRole('button', { name: 'Yes, I got it' }).click()
+      await expect(nudge.getByText('Marked. Thank you!')).toBeVisible()
+      await expect(card.getByText('You marked this as bought.')).toBeVisible()
+
+      await page.reload()
+      await page.waitForTimeout(2_000)
+      await expect(page.getByRole('complementary', { name: 'Did you get it?' })).toHaveCount(0)
+    } finally {
+      await request.post('/api/wishlist', { data: { itemId: item.id, action: 'release', token } })
+      await context.close()
+    }
+  })
+
+  test('Andy browsing his own list never reads the marks', async ({ browser }) => {
+    const context = await browser.newContext()
+    try {
+      await skipIntro(context)
+      await stubStores(context)
+      const page = await context.newPage()
+      const marks: string[] = []
+      page.on('request', (req) => {
+        if (req.url().includes('/api/wishlist')) marks.push(req.url())
+      })
+      await page.goto('/wishlist')
+      const item = WISHLIST.items[0]
+      const card = page.getByRole('listitem').filter({ hasText: item.detail })
+      await card.getByRole('link', { name: `View at ${item.store}` }).click()
+      await expect(page.getByText('Andy: tap “Just looking.”')).toBeVisible()
+      const [store] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Just looking' }).click()])
+      await store.close()
+      await page.reload()
+      const nudge = page.getByRole('complementary', { name: 'Did you get it?' })
+      await nudge.getByRole('button', { name: 'Not yet' }).click()
+      await expect(nudge).toBeHidden()
+      await expect(page.getByText('Bought', { exact: true })).toHaveCount(0)
+      expect(marks).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+})
